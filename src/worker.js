@@ -14,6 +14,8 @@
                        HubSpot marked "[TEST: staging]" and without the visitor cookie.
      CONSENT_FORWARD   "hubspot" once the consent properties exist on the HubSpot forms (docs/FORMS-AND-SECURITY.md);
                        anything else = consent is required from the visitor but not written to HubSpot.
+     HS_SUBSCRIPTION_NEWSLETTER  HubSpot subscription type id of the newsletter; set = newsletter sign-ups are sent with
+                       that subscription opted in (legalConsentOptions), empty = no subscription status is sent.
    Modelled on the entomo website's Worker (same account, separate Worker); see docs/FORMS-AND-SECURITY.md. */
 import SCHEMA from "./forms.json";
 
@@ -174,11 +176,16 @@ async function handleForm(request, env, url, intent) {
   const hutk = production ? cookieValue(request, "hubspotutk") : "";
   if (hutk && /^[0-9a-f]{32}$/.test(hutk)) payload.context.hutk = hutk;
   if (IP.test(ip)) payload.context.ipAddress = ip;
+  // newsletter sign-ups opt in to HubSpot's newsletter subscription type once its id is set (docs/FORMS-AND-SECURITY.md)
+  const subId = intent === "subscribe" && /^\d+$/.test(env.HS_SUBSCRIPTION_NEWSLETTER || "") ? Number(env.HS_SUBSCRIPTION_NEWSLETTER) : 0;
   if (SCHEMA.intents[intent].consent && env.CONSENT_FORWARD === "hubspot") {
     hsFields.push({ objectTypeId: "0-1", name: CONSENT, value: "true" });
     hsFields.push({ objectTypeId: "0-1", name: "website_consent_text_version", value: env.CONSENT_TEXT_VERSION || "" });
     hsFields.push({ objectTypeId: "0-1", name: "website_consent_timestamp", value: new Date().toISOString() });
-    payload.legalConsentOptions = { consent: { consentToProcess: true, text: env.CONSENT_TEXT || "", communications: [] } };
+  }
+  if (SCHEMA.intents[intent].consent && (env.CONSENT_FORWARD === "hubspot" || subId)) {
+    const communications = subId ? [{ value: true, subscriptionTypeId: subId, text: env.CONSENT_TEXT || "" }] : [];
+    payload.legalConsentOptions = { consent: { consentToProcess: true, text: env.CONSENT_TEXT || "", communications } };
   }
   let r;
   try {

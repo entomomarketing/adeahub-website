@@ -39,11 +39,14 @@
     // the newsletter has no HubSpot form yet (adeahub.co's newsletter is a WordPress form); until a GUID is set here
     // the blog's subscribe form answers "not taking submissions yet" with the hello@ address
     "HS_FORM_SUBSCRIBE": "",
+    // HubSpot subscription type id for the newsletter (Settings > Marketing > Email > Subscriptions); when set, newsletter
+    // sign-ups are sent with that subscription opted in, so HubSpot may email them
+    "HS_SUBSCRIPTION_NEWSLETTER": "",
     // submissions from any other host (staging, version previews) are marked "[TEST: staging]" in HubSpot
     "PRODUCTION_HOSTS": "adeahub.co,www.adeahub.co,adeahub.misty-dawn-f588.workers.dev",
     // the consent line the visitor ticks; HubSpot stores this text with the consent record once CONSENT_FORWARD is on
-    "CONSENT_TEXT": "I agree to adeahub processing the details I have entered for the purpose of this request.",
-    "CONSENT_TEXT_VERSION": "2026-11-07-v1",
+    "CONSENT_TEXT": "I agree to adeahub processing the details I have entered for the purpose of this request, as described in the privacy policy (https://adeahub.co/privacy-policy/).",
+    "CONSENT_TEXT_VERSION": "2026-12-01-v2",
     // set to "hubspot" once the consent properties exist on the HubSpot forms (docs/FORMS-AND-SECURITY.md, consent)
     "CONSENT_FORWARD": "off"
   },

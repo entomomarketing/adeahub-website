@@ -58,10 +58,10 @@ are account-wide, so they differ from the entomo Worker's (1001, 1002).
 ## On the page
 
 - **Consent:** every form has a required, unticked checkbox `website_consent_given`: *"I agree to adeahub processing
-  the details I have entered for the purpose of this request."* The Worker refuses a submission without it. The
-  wording is `CONSENT_TEXT` in `wrangler.jsonc` with `CONSENT_TEXT_VERSION`; change the page text, both values and
-  the version together. adeahub.co has no privacy policy page (it returns 404), so the line does not link one; once
-  a policy is published, add the link to the checkbox text and bump the version.
+  the details I have entered for the purpose of this request, as described in the privacy policy."* (linked to
+  `/privacy-policy/`, version `2026-12-01-v2`; v1 had no link because adeahub.co had no policy). The Worker refuses a
+  submission without it. The wording is `CONSENT_TEXT` in `wrangler.jsonc` with `CONSENT_TEXT_VERSION`; change the page
+  text, both values and the version together.
 - **Security check:** a Cloudflare Turnstile widget (`adeahub-website-forms`, managed mode) renders in
   `.form-turnstile` when the visitor first focuses a form. Site key `0x4AAAAAAF3qGiiQuD1YmC8L` is in `forms.js`; the
   secret is the Worker secret `TURNSTILE_SECRET` (never in a file). Widget hostnames: adeahub.co, www.adeahub.co,
@@ -118,8 +118,9 @@ Workers Logs are on (`observability` in `wrangler.jsonc`). Workers & Pages > ade
 
 ## Still to do in HubSpot (the owner)
 
-1. **Newsletter form:** create a HubSpot form with an email field (Marketing > Forms), put its GUID in
-   `HS_FORM_SUBSCRIBE` in `wrangler.jsonc`, release. Until then the blog's newsletter form says it is not taking
+1. **Newsletter form:** the HubSpot admin creates it as described in [NEWSLETTER-FORM.md](NEWSLETTER-FORM.md); put its
+   GUID in `HS_FORM_SUBSCRIBE` and, if the portal uses subscription types, the newsletter's subscription type id in
+   `HS_SUBSCRIPTION_NEWSLETTER` (`wrangler.jsonc`), release. Until then the blog's newsletter form says it is not taking
    submissions.
 2. **Notifications:** on the Contact and Talk To Us forms, set "send submission notifications to" to the people who
    follow up (form options), since the website no longer embeds HubSpot's own form.

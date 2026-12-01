@@ -111,6 +111,57 @@
       "type": "WebPage", "priority": "0.6"
     },
     {
+      "key": "blog-interoperability", "file": "how-interoperability-is-shaping-the-future-of-national-health-systems/index.html",
+      "path": "how-interoperability-is-shaping-the-future-of-national-health-systems/",
+      "breadcrumb": "How Interoperability Is Shaping the Future of National Health Systems", "parent": {"name": "Blog", "path": "blogs/"},
+      "title": "How Interoperability Is Shaping National Health Systems",
+      "description": "How FHIR-based interoperability, shared terminology and good data governance help hospitals connect to national health platforms and lifetime records.",
+      "type": "WebPage", "priority": "0.5",
+      "article": {"type": "BlogPosting", "published": "2026-05-25", "image": "assets/images/blog/interoperability-national-health-systems.webp"}
+    },
+    {
+      "key": "blog-digital-front-door", "file": "the-rise-of-the-digital-front-door-in-patient-engagement/index.html",
+      "path": "the-rise-of-the-digital-front-door-in-patient-engagement/",
+      "breadcrumb": "The Rise of the Digital Front Door in Patient Engagement", "parent": {"name": "Blog", "path": "blogs/"},
+      "title": "The Rise of the Digital Front Door in Patient Engagement",
+      "description": "What a digital front door is, why patients in Southeast Asia and the Middle East expect one, and how hospitals can connect booking, records and follow-up.",
+      "type": "WebPage", "priority": "0.5",
+      "article": {"type": "BlogPosting", "published": "2026-05-22", "image": "assets/images/blog/digital-front-door-patient-engagement-lg.webp"}
+    },
+    {
+      "key": "blog-himss-stage-7", "file": "himss-stage-7-a-practical-guide-to-digital-hospital-maturity/index.html",
+      "path": "himss-stage-7-a-practical-guide-to-digital-hospital-maturity/",
+      "breadcrumb": "HIMSS Stage 7: A Practical Guide to Digital Hospital Maturity", "parent": {"name": "Blog", "path": "blogs/"},
+      "title": "HIMSS Stage 7: A Practical Guide to Hospital Maturity",
+      "description": "What HIMSS EMRAM Stage 7 means, how validation works, and a practical multi-year roadmap for hospitals working towards full digital maturity.",
+      "type": "WebPage", "priority": "0.5",
+      "article": {"type": "BlogPosting", "published": "2026-05-22", "image": "assets/images/blog/himss-stage-7-digital-hospital-maturity-lg.webp"}
+    },
+    {
+      "key": "blog-hospitals-ai-readiness", "file": "hospitals-may-not-be-ready-for-ai-heres-how-they-can-be/index.html",
+      "path": "hospitals-may-not-be-ready-for-ai-heres-how-they-can-be/",
+      "breadcrumb": "Hospitals may not be ready for AI… Here’s how they can be.", "parent": {"name": "Blog", "path": "blogs/"},
+      "title": "Hospitals May Not Be Ready for AI: Here's How They Can Be",
+      "description": "Why many hospitals are not yet ready for AI, the four constraints that hold it back, and the foundations to build first: data, interoperability and people.",
+      "type": "WebPage", "priority": "0.5",
+      "article": {"type": "BlogPosting", "published": "2026-05-22", "image": "assets/images/blog/hospitals-ai-readiness-lg.webp"}
+    },
+    {
+      "key": "press-entomo-labs-dedalus-amea", "file": "entomo-labs-signs-agreement-to-acquire-the-asia-middle-east-and-africa-amea-operations-of-dedalus-strengthening-its-digital-health-offering/index.html",
+      "path": "entomo-labs-signs-agreement-to-acquire-the-asia-middle-east-and-africa-amea-operations-of-dedalus-strengthening-its-digital-health-offering/",
+      "breadcrumb": "entomo labs signs agreement to acquire the Asia, Middle East, and Africa (AMEA) operations of Dedalus, strengthening its digital health offering", "parent": {"name": "Newsroom", "path": "newsroom/"},
+      "title": "entomo labs to Acquire Dedalus AMEA Operations | adeahub",
+      "description": "entomo labs signs an agreement to acquire the Asia, Middle East and Africa operations of Dedalus, strengthening its end-to-end digital health offering.",
+      "type": "WebPage", "priority": "0.5",
+      "article": {"type": "NewsArticle", "published": "2025-07-23", "image": "assets/images/newsroom/entomo-labs-dedalus-amea-agreement.webp"}
+    },
+    {
+      "key": "privacy", "file": "privacy-policy/index.html", "path": "privacy-policy/", "breadcrumb": "Privacy Policy",
+      "title": "Privacy Policy | adeahub",
+      "description": "How adeahub collects, uses, stores and protects the personal data you share through this website, and how to exercise your rights or withdraw consent.",
+      "type": "WebPage", "priority": "0.3"
+    },
+    {
       "key": "contact", "file": "contact-us/index.html", "path": "contact-us/", "breadcrumb": "Contact Us",
       "title": "Contact adeahub: Talk to Our Healthcare Team",
       "description": "Contact adeahub about your digital health needs. We work with hospitals, health systems and ministries of health across Asia, the Middle East and Africa.",

@@ -1,0 +1,118 @@
+# Launch preparation, December 2026 (staging only)
+
+Work done on 2026-12-01 so the site can replace the WordPress site on adeahub.co without broken links. **All of it is
+on the `staging` branch and the staging preview only.** Production (`main`) is unchanged and stays at live parity
+until the owner decides to release. Find the commit with `git log --grep "launch prep"`.
+
+## 1. Pages that only existed on WordPress, now built here
+
+WordPress (checked through its REST API on 2026-12-01) has 14 pages, all already in this repo, and 5 posts, none of
+which were. Each post now has its own page at **the same URL as on WordPress**, so links and search results keep
+working after the switch.
+
+| Page | URL | Type |
+|---|---|---|
+| How Interoperability Is Shaping the Future of National Health Systems | `/how-interoperability-is-shaping-the-future-of-national-health-systems/` | Blog, 25 May 2026 |
+| The Rise of the Digital Front Door in Patient Engagement | `/the-rise-of-the-digital-front-door-in-patient-engagement/` | Blog, 22 May 2026 |
+| HIMSS Stage 7: A Practical Guide to Digital Hospital Maturity | `/himss-stage-7-a-practical-guide-to-digital-hospital-maturity/` | Blog, 22 May 2026 |
+| Hospitals may not be ready for AI… Here's how they can be. | `/hospitals-may-not-be-ready-for-ai-heres-how-they-can-be/` | Blog, 22 May 2026 |
+| entomo labs signs agreement to acquire … Dedalus … | `/entomo-labs-signs-agreement-to-acquire-the-asia-middle-east-and-africa-amea-operations-of-dedalus-strengthening-its-digital-health-offering/` | Press release, 23 July 2025 |
+| Privacy policy (new, not on WordPress) | `/privacy-policy/` | Legal |
+
+Article pages: breadcrumb, title, byline/date/read time, the WordPress featured image, the text in a reading column
+(`.prose-article` in `base.css`), share links (LinkedIn, email), "Keep reading" cards (blog) or a media-contact box
+(press release), and the closing "Talk to us" band. Each has Article structured data (BlogPosting / NewsArticle),
+`og:type=article`, a three-level breadcrumb (Home > Blog/Newsroom > article), a social card and a sitemap entry.
+
+Images: the WordPress originals were copied in under descriptive names
+(`blog/*-lg.webp`, `newsroom/entomo-labs-dedalus-amea-agreement.webp`).
+
+### Text corrections made while bringing the posts over (live has the uncorrected text)
+
+- Brand names: "Adeahub" / "AdeaHub" → "adeahub" (all posts); "Workwise" → "WorkWise"; "Entomo Labs" in the press
+  release title → "entomo labs" (as in its own body text). The newsroom card now also says "entomo labs" (was "entomo Labs").
+- Press release: "DPI- H" → "DPI-H"; "…with Dedalus AMEA.” said Naveen…" → "…AMEA,” said Naveen…"; the three website
+  mentions (dedalus.com, entomolabs.co, adeahub.co) are now links.
+- "Hospitals may not be ready for AI":
+  - "…look to enable interoperability, which involves ability to exchange data … supports continuity of care…" →
+    "…look to enable interoperability. The ability to exchange data … supports continuity of care…"
+  - "…simplify processes; reducing duplication, and clarifying ownership improve efficiency…" →
+    "…simplify processes: reducing duplication and clarifying ownership improve efficiency…"
+  - Last paragraph: "…digital health by strengthening interoperability… In doing so we help create … durable impact
+    for others." → "…digital health: strengthening interoperability… In doing so, we help create … durable impact."
+  - WordPress had split the numbered list into four separate lists and used line breaks instead of paragraphs; both
+    were fixed. "Conclusion" is now a heading.
+- Empty paragraphs and stray non-breaking spaces removed.
+
+## 2. Blog and Newsroom pages
+
+- Every card now links to the page in this repo (they linked to adeahub.co WordPress URLs, which will disappear).
+- The featured blog card ("How Interoperability…") was not linked at all; its image and title now link to the article.
+- That card showed placeholder details copied from live: author "Chief Medical Informatics Officer" and date
+  "Oct 12, 2025". It now shows "adeahub" and **May 25, 2026**, the post's real publication date. Its category
+  "Interoperability • 5 min read" and summary text are unchanged.
+- Newsroom "Read Full Story" opens the press release here (no longer in a new tab).
+
+## 3. Privacy policy
+
+New page `/privacy-policy/`, modelled on entomo's policy (entomo.co/privacy-policy, which now redirects to
+entomo.ai/privacy-policy): the same sections A–G (general information, use based on law, use based on consent,
+U.S., Russia, website forms and retention, India) with adeahub as the website operator, plus a contents list.
+
+Adaptations from entomo's text:
+- "entomo" → "adeahub, part of the entomo group" where it means the website operator; "entomo group" where it means
+  the group of companies.
+- Unsubscribing: entomo's "entomo.ai/unsubscribe" is replaced by "the unsubscribe link in any marketing email from
+  adeahub, or write to dataprotection.officer@entomo.co" (adeahub has no unsubscribe page of its own).
+- Section F names the website's service providers: Cloudflare (hosting, security, spam check) and HubSpot (enquiries,
+  demo requests, newsletter).
+- Light grammar fixes; entomo's closing line "reproduced as approved by entomo's legal team" is not used.
+
+**To be confirmed by legal before production** (the text currently says):
+1. Contact for all privacy requests: `dataprotection.officer@entomo.co` (entomo's DPO). Is that right for adeahub, or
+   should there be an adeahub address (for example privacy@adeahub.co, which would need to be created)?
+2. India section: Data Fiduciary "Entomo GTDIC Private Limited, Bangalore, India" (entomo's entity). Correct for adeahub?
+3. Retention: 36 months for form data (as entomo). Job applications may need a shorter period, and the HubSpot
+   deletion workflow should match whatever is chosen.
+4. "following the guidelines set by the privacy rules of the EU and ISO 27701": does this hold for adeahub?
+5. Whether to keep the U.S. and Russia sections.
+6. "Last updated 1 December 2026": update it when legal approves.
+
+Related changes:
+- Footer: "Privacy policy" link in the bottom bar on every page (`tools/chrome.py`, `src/css/site.css`).
+- Every form's consent checkbox now ends "…as described in the privacy policy" with a link (contact, talk to us,
+  newsletter, careers). `CONSENT_TEXT` in `wrangler.jsonc` updated to match; `CONSENT_TEXT_VERSION` 2026-11-07-v1 → 2026-12-01-v2.
+
+## 4. Redirects for WordPress-only addresses
+
+`public/_redirects` (Cloudflare static redirects, checked by the build): `/home/`, `/category/*`, `/author/*`,
+`/elementskit-content/*`, feeds, the Yoast sitemaps → the nearest page or `/sitemap.xml`; the company profile PDF and
+the five post images under `/wp-content/uploads/…` → their copies here; `/wp-admin/*` and `/wp-login.php` → home.
+Other old `/wp-content/uploads/…` files (images used only inside WordPress) will return the 404 page.
+
+## 5. Newsletter
+
+- HubSpot setup instructions for the admin: [NEWSLETTER-FORM.md](NEWSLETTER-FORM.md).
+- Worker: new optional setting `HS_SUBSCRIPTION_NEWSLETTER`. When it holds the newsletter's HubSpot subscription
+  type ID, sign-ups are sent with that subscription opted in (so HubSpot may email them). Empty = unchanged behaviour.
+- Still needed: the form GUID (`HS_FORM_SUBSCRIBE`) and, if used, the subscription type ID, then a release.
+
+## 6. Build and tooling
+
+- `tools/build.py`: article structured data and `article:*` meta tags, breadcrumbs with a parent, an "Articles and
+  press releases" section in `llms.txt`, and a check that every `_redirects` target exists.
+- `tools/social_cards.py`: articles are labelled by section (Blog / Newsroom); smaller type for very long titles.
+- `public/assets/css/base.css`: `.prose-article` long-form text styles; link style inside consent labels.
+
+## 7. Also included in this staging commit
+
+- Careers page "Meet some of the team": back to the small photos and names (owner request of 2026-11-18).
+
+## Not included / still open
+
+- **AH Connect update** (awaiting the product head): kept out of this commit. It is parked as a git stash and in
+  `~/Documents/adeahub/_parked/ah-connect-update-2026-11-18/`, and restored to the working tree uncommitted afterwards.
+- **Careers form delivery** (send from a Gmail account to hr@adeahub.co, no HubSpot): waiting for the Gmail address
+  and the CV decision. The careers form still goes through HubSpot on staging.
+- Launch items outside the repo: DNS move to Cloudflare (keep the Microsoft 365 mail records), domains on the Worker,
+  zone security settings, HubSpot notifications, legal review of the privacy policy, Search Console.

@@ -1,0 +1,34 @@
+# Cloudflare static redirects (Workers static assets). Addresses that only existed on the old WordPress site
+# (adeahub.co until launch) are sent to their closest page here, so old links, bookmarks and search results keep
+# working. Every real page keeps its WordPress URL, so it needs no entry. tools/build.py checks each target exists.
+# Format: /from /to [status]. Changes: docs/2026-12-launch-prep-changelog.md
+
+# WordPress archives, menus and feeds
+/home/                              /                   301
+/category/*                         /blogs/             301
+/author/*                           /about-us/          301
+/elementskit-content/*              /                   301
+/feed                               /blogs/             301
+/feed/                              /blogs/             301
+/comments/feed/                     /blogs/             301
+
+# WordPress (Yoast) sitemaps
+/sitemap_index.xml                  /sitemap.xml        301
+/wp-sitemap.xml                     /sitemap.xml        301
+/post-sitemap.xml                   /sitemap.xml        301
+/page-sitemap.xml                   /sitemap.xml        301
+/category-sitemap.xml               /sitemap.xml        301
+/author-sitemap.xml                 /sitemap.xml        301
+/elementskit_content-sitemap.xml    /sitemap.xml        301
+
+# files that were linked or shared from WordPress
+/wp-content/uploads/2026/05/adeahub_profile.pdf   /assets/downloads/adeahub-company-profile.pdf                        301
+/wp-content/uploads/2026/04/doctor.webp           /assets/images/blog/interoperability-national-health-systems.webp    301
+/wp-content/uploads/2026/04/digital.webp          /assets/images/blog/digital-front-door-patient-engagement-lg.webp    301
+/wp-content/uploads/2026/04/security.webp         /assets/images/blog/himss-stage-7-digital-hospital-maturity-lg.webp  301
+/wp-content/uploads/2026/04/guide.webp            /assets/images/blog/hospitals-ai-readiness-lg.webp                   301
+/wp-content/uploads/2026/05/shakehand.webp        /assets/images/newsroom/entomo-labs-dedalus-amea-agreement.webp      301
+
+# WordPress admin and login: nothing to log in to any more
+/wp-admin/*                         /                   302
+/wp-login.php                       /                   302

@@ -17,13 +17,15 @@ Links are relative (`../platform/`), so pages need a web server; opening them vi
 |---|---|
 | `public/<slug>/index.html` | one folder per page; URLs match adeahub.co exactly (table below) |
 | `public/404.html` | not-found page (root-relative links because it is served at any depth) |
+| `public/<post-slug>/index.html` | blog articles and the press release, at their WordPress URLs (site.json `article` + `parent`; long-form text in `.prose-article`) |
+| `public/_redirects` | Cloudflare redirects for retired WordPress-only URLs (archives, feeds, Yoast sitemaps, old uploads); targets checked by the build |
 | `public/embeds/ah-*-animated.html` | animated product previews loaded by `<iframe>` (homepage "One platform", AH Connect hero, AH Outbreak hero). `noindex`; don't edit them for a single page |
 | `public/assets/css/site.css` | **generated** by the build from `src/css/site.css` (Tailwind + header/footer + polish). Never edit |
 | `public/assets/css/base.css` | shared design-system rules: type roles (`.h-section`, `.h-cta`, `.t-label`, `.tag-chip`), surfaces (`.card`, `.feature`, `.stat-row`/`.stat`), reveal, btn-glow/shimmer, blobs, card hovers. Hand-edited. Linked *before* page `<style>`s |
 | `public/assets/js/site.js` | shared behaviour: header scroll state, dropdowns (click/Escape), mobile menu, scroll reveal, count-up, solution-card tilt |
 | `public/assets/js/forms.js` | form sending: Turnstile, consent, errors, `form:success` event (loaded only on pages with a form) |
 | `public/_headers`, `public/.well-known/security.txt` | security and cache headers (hand-edited, checked by the build); security.txt generated |
-| `public/assets/images/` | `brand/ home/ hospitals/ logos/clients/ logos/hospitals/ team/ flags/ blog/ about/ careers/ social/` (`careers/` holds stock photos; credits in `docs/JOB-APPLICATIONS.md`) |
+| `public/assets/images/` | `brand/ home/ hospitals/ logos/clients/ logos/hospitals/ team/ flags/ blog/ newsroom/ about/ careers/ social/` (`careers/` holds stock photos; credits in `docs/JOB-APPLICATIONS.md`) |
 | `public/assets/fonts/` | self-hosted Outfit (site) and Inter (only inside mock-ups), WOFF2 + OFL licences |
 | `public/assets/downloads/` | company profile PDF, media kit ZIP |
 | `public/robots.txt, sitemap.xml, llms.txt, site.webmanifest` | **generated** by the build |
@@ -41,7 +43,8 @@ Links are relative (`../platform/`), so pages need a web server; opening them vi
 
 Live URL → repo file: `/` → `public/index.html`; every other live URL `/<slug>/` → `public/<slug>/index.html`
 (`platform`, `ah-engage`, `ah-care`, `ah-connect`, `ah-insights`, `ah-outbreak-management`, `workwise`,
-`about-us`, `customers`, `newsroom`, `blogs`, `contact-us`, `talk-to-us`). `careers` exists only in this repo: adeahub.co has no careers page.
+`about-us`, `customers`, `newsroom`, `blogs`, `contact-us`, `talk-to-us`), and the 4 blog posts and 1 press release at their own
+WordPress slugs. `careers` and `privacy-policy` exist only in this repo: adeahub.co has neither page.
 
 ## The build
 
@@ -99,7 +102,9 @@ The live site is a WordPress/Elementor rebuild of this repo, later hand-edited. 
 - **Do not copy WordPress downgrades** (static screenshots replacing HTML/CSS mock-ups, lost decoration/motion, literal "— " eyebrows, icon-font look-alikes, HubSpot form styling, system fonts, copy-paste inconsistencies). Keep the repo design.
 - **Do not copy live's errors** (typos, wrong links, stale stats, old product names, @adeahub.com leftovers, duplicated paragraphs, stray elements). Put the correct version and tell the owner.
 - Live errors deliberately not copied: the "About Us" title band above the About hero, the stray "10 February 2026" date on Newsroom, "platfor" and the duplicated AI paragraph on WorkWise, "See how AH Connect…" links pointing to Talk To Us, invisible white-on-white "AH Care" headings.
-- The 3 blog posts and the press release link to WordPress URLs on adeahub.co that do not exist in this repo.
+- Since 2026-12-01 (staging) the 4 blog posts and the press release are pages in this repo at their WordPress URLs, so nothing links to
+  WordPress any more. New WordPress posts must be added here by hand (copy an article folder, add a site.json entry with `article`). See
+  `docs/2026-12-launch-prep-changelog.md` for the copy corrections made when they were brought over.
 
 ## Brand & design rules (set by management)
 

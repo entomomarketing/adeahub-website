@@ -14,7 +14,7 @@ URL = {
     "home": "", "platform": "platform/", "engage": "ah-engage/", "care": "ah-care/", "connect": "ah-connect/",
     "insights": "ah-insights/", "outbreak": "ah-outbreak-management/", "workwise": "workwise/",
     "about": "about-us/", "customers": "customers/", "newsroom": "newsroom/", "blogs": "blogs/",
-    "contact": "contact-us/", "demo": "talk-to-us/", "careers": "careers/",
+    "contact": "contact-us/", "demo": "talk-to-us/", "careers": "careers/", "privacy": "privacy-policy/",
 }
 
 def u(p, key):
@@ -148,5 +148,5 @@ def footer(p):
         f'            <a href="{u(p, "demo")}" class="sfoot-btn">Request a demo {ARROW}</a>\n'
         '        </div>\n'
         '    </div>\n'
-        f'    <div class="sfoot-copy"><p>&copy; {year} adeahub. All rights reserved.</p></div>\n'
+        f'    <div class="sfoot-copy"><p><span>&copy; {year} adeahub. All rights reserved.</span><a href="{u(p, "privacy")}">Privacy policy</a></p></div>\n'
         '</footer>')

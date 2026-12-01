@@ -156,15 +156,29 @@ def jsonld(site, page, s):
              webpage]
     if page["path"]:
         webpage["breadcrumb"] = {"@id": url + "#breadcrumb"}
+        crumbs = [("Home", abs_url(site, ""))]
+        if "parent" in page: crumbs.append((page["parent"]["name"], abs_url(site, page["parent"]["path"])))
+        crumbs.append((page["breadcrumb"], url))
         graph.append({"@type": "BreadcrumbList", "@id": url + "#breadcrumb", "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": "Home", "item": abs_url(site, "")},
-            {"@type": "ListItem", "position": 2, "name": page["breadcrumb"], "item": url}]})
+            {"@type": "ListItem", "position": i, "name": n, "item": u} for i, (n, u) in enumerate(crumbs, 1)]})
     if "service" in page:
         sv = page["service"]
         node = {"@type": "Service", "@id": url + "#service", "name": sv["name"], "serviceType": sv["serviceType"], "category": sv["category"],
                 "description": page["description"], "url": url, "provider": {"@id": abs_url(site, "#organization")},
                 "brand": {"@type": "Brand", "name": site["name"]}, "areaServed": site["areaServed"]}
         graph.append(node); webpage["mainEntity"] = {"@id": url + "#service"}
+    if "article" in page:
+        ar = page["article"]
+        h1 = re.search(r"<h1\b[^>]*>(.*?)</h1>", s, re.S)
+        node = {"@type": ar["type"], "@id": url + "#article", "headline": text_of(h1.group(1)) if h1 else page["title"],
+                "description": page["description"], "url": url, "mainEntityOfPage": {"@id": url + "#webpage"},
+                "datePublished": ar["published"], "dateModified": ar.get("modified", ar["published"]),
+                "image": abs_url(site, ar["image"]), "articleSection": page["parent"]["name"] if "parent" in page else "Blog",
+                "inLanguage": site["language"], "author": {"@id": abs_url(site, "#organization")},
+                "publisher": {"@id": abs_url(site, "#organization")}, "isPartOf": {"@id": url + "#webpage"}}
+        words = len(text_of(" ".join(re.findall(r'<div class="prose-article[^"]*"[^>]*>(.*?)</div>\s*<!-- /prose -->', s, re.S))).split())
+        if words: node["wordCount"] = words
+        graph.append(node); webpage["mainEntity"] = {"@id": url + "#article"}
     if page.get("faq"):
         qa = faq_nodes(s)
         if qa:
@@ -215,7 +229,7 @@ def head_html(site, page, p, s, js_v, base_v):
     for pl in page.get("preload", []):
         extra = "".join(f' {k}="{esc(v if k != "imagesrcset" else ", ".join(p + x.strip() for x in v.split(",")))}"' for k, v in pl.items() if k not in ("href", "as"))
         L.append(f'<link rel="preload" href="{p}{pl["href"]}" as="{pl["as"]}"{extra} fetchpriority="high">')
-    L += ['<meta property="og:type" content="website">',
+    L += ['<meta property="og:type" content="article">' if "article" in page else '<meta property="og:type" content="website">',
           f'<meta property="og:site_name" content="{site["name"]}">',
           f'<meta property="og:locale" content="{site["locale"]}">',
           f'<meta property="og:title" content="{title}">',
@@ -224,6 +238,9 @@ def head_html(site, page, p, s, js_v, base_v):
           f'<meta property="og:image" content="{og_img}">',
           '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
           f'<meta property="og:image:alt" content="{title}">',
+          *([f'<meta property="article:published_time" content="{page["article"]["published"]}">',
+             f'<meta property="article:modified_time" content="{page["article"].get("modified", page["article"]["published"])}">']
+            if "article" in page else []),
           '<meta name="twitter:card" content="summary_large_image">',
           f'<meta name="twitter:title" content="{title}">',
           f'<meta name="twitter:description" content="{desc}">',
@@ -315,8 +332,13 @@ def site_files(site, pages):
         if "service" in pg: lines.append(f"- [{pg['service']['name']}]({base}/{pg['path']}): {pg['description']}")
     lines += ["", "## Company", ""]
     for pg in pages:
-        if "service" not in pg and pg["path"] and not pg.get("noindex"):
+        if "service" not in pg and "article" not in pg and pg["path"] and not pg.get("noindex"):
             lines.append(f"- [{pg['breadcrumb']}]({base}/{pg['path']}): {pg['description']}")
+    arts = [pg for pg in pages if "article" in pg]
+    if arts:
+        lines += ["", "## Articles and press releases", ""]
+        for pg in sorted(arts, key=lambda x: x["article"]["published"], reverse=True):
+            lines.append(f"- [{pg['breadcrumb']}]({base}/{pg['path']}) ({pg['parent']['name']}, {pg['article']['published']}): {pg['description']}")
     lines += ["", "## Contact", "", f"- General enquiries: {site['email']}"] + [f"- {c['contactType'].capitalize()}: {c['email']}" for c in site["contactPoints"]]
     write(os.path.join(PUB, "llms.txt"), "\n".join(lines) + "\n")
     manifest = {"name": site["name"], "short_name": site["name"], "description": site["tagline"], "start_url": "/", "display": "browser",
@@ -373,6 +395,23 @@ def check_forms(rel, s, schema):
             err(f"{rel}: form \"{intent}\" lacks the required consent checkbox (name=\"website_consent_given\" value=\"true\" required)")
         if 'class="form-turnstile"' not in body: err(f"{rel}: form \"{intent}\" lacks the Turnstile slot <div class=\"form-turnstile\">")
         if 'class="form-status' not in body: err(f"{rel}: form \"{intent}\" lacks <p class=\"form-status\" role=\"alert\" hidden>")
+
+def check_redirects():
+    """public/_redirects (Cloudflare static redirects for retired WordPress URLs): every target must exist."""
+    path = os.path.join(PUB, "_redirects")
+    if not os.path.exists(path): return
+    for i, line in enumerate(read(path).splitlines(), 1):
+        line = line.split("#")[0].strip()
+        if not line: continue
+        parts = line.split()
+        if len(parts) not in (2, 3) or not parts[0].startswith("/"): err(f"public/_redirects line {i}: expected '/from /to [status]'"); continue
+        to = parts[1].split("?")[0]
+        if to.startswith("http"): continue
+        target = to.lstrip("/")
+        if target == "" or target.endswith("/"): target += "index.html"
+        if not os.path.exists(os.path.join(PUB, target)): err(f"public/_redirects line {i}: target {parts[1]} does not exist")
+        if os.path.exists(os.path.join(PUB, parts[0].lstrip("/"), "index.html")) or (not parts[0].endswith("/") and "*" not in parts[0] and os.path.isfile(os.path.join(PUB, parts[0].lstrip("/")))):
+            err(f"public/_redirects line {i}: {parts[0]} is a real page/file, the redirect would hide it")
 
 def check_headers():
     path = os.path.join(PUB, "_headers")
@@ -444,6 +483,7 @@ def main():
     for intent, spec in schema["intents"].items():
         if 'data-form="' + intent + '"' not in read(os.path.join(PUB, spec["page"])): err(f"src/forms.json: intent {intent} has no form on {spec['page']}")
     check_headers()
+    check_redirects()
     days = security_txt_days_left()
     if days < 0: err("public/.well-known/security.txt is missing or expired (run python3 tools/build.py)")
     elif days < 60: warn(f"public/.well-known/security.txt expires in {days} days (run python3 tools/build.py)")

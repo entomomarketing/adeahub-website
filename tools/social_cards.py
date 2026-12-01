@@ -58,12 +58,12 @@ def main():
     for pg in pages:
         if only and pg["key"] not in only: continue
         title = h1_text(os.path.join(PUB, pg["file"]))
-        name = pg.get("service", {}).get("name") or pg.get("breadcrumb") or "adeahub"
+        name = pg.get("service", {}).get("name") or pg.get("parent", {}).get("name") or pg.get("breadcrumb") or "adeahub"
         if pg["key"] == "home": name = "adeahub"
         # product pages lead their h1 with the product name; keep the claim as the headline
         for prefix in ("WorkWise by entomo ", name + " "):
             if title.startswith(prefix) and len(title) > len(prefix) + 12: title = title[len(prefix):]; break
-        size = 76 if len(title) <= 48 else 64 if len(title) <= 80 else 54
+        size = 76 if len(title) <= 48 else 64 if len(title) <= 80 else 54 if len(title) <= 110 else 46
         doc = TEMPLATE.format(fonts="file://" + os.path.join(PUB, "assets", "fonts"), logo="file://" + os.path.join(PUB, "assets", "images", "brand", "adeahub-logo.png"),
                               eyebrow=html.escape(name), title=html.escape(title), size=size)
         src = os.path.join(tmp, pg["key"] + ".html"); png = os.path.join(tmp, pg["key"] + ".png")

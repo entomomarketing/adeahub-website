@@ -96,6 +96,9 @@ html,body{overflow-x:clip;} /* stop slide-in animations and decorative overhangs
 .sfoot-btn:hover svg{transform:translateX(2px);}
 .sfoot-copy{border-top:1px solid #EEF2F7;}
 .sfoot-copy p{max-width:1188px;margin:0 auto;padding:20px 24px;font-size:14px;line-height:20px;color:#6B6B6B;}
+.sfoot-copy p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;}
+.sfoot-copy a{color:#4B5563;text-decoration:underline;text-decoration-color:#C9D3E3;text-underline-offset:3px;transition:color .2s;}
+.sfoot-copy a:hover{color:#186BDC;text-decoration-color:currentColor;}
 .skip-link{position:absolute;left:16px;top:-100px;z-index:100;background:#fff;color:#111827;font:600 14px/1 'Outfit',sans-serif;padding:12px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);text-decoration:none;}
 .skip-link:focus{top:12px;}
 
