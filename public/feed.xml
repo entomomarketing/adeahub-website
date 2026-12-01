@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>adeahub blog and newsroom</title>
+    <link>https://adeahub.co/blogs/</link>
+    <atom:link href="https://adeahub.co/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>adeahub is a digital health platform that connects patient apps, hospital information systems, health data exchange and analytics for hospitals, health systems and ministries of health across Asia, the Middle East and Africa.</description>
+    <language>en</language>
+    <lastBuildDate>Mon, 25 May 2026 00:00:00 +0000</lastBuildDate>
+    <item>
+      <title>How Interoperability Is Shaping the Future of National Health Systems</title>
+      <link>https://adeahub.co/how-interoperability-is-shaping-the-future-of-national-health-systems/</link>
+      <guid isPermaLink="true">https://adeahub.co/how-interoperability-is-shaping-the-future-of-national-health-systems/</guid>
+      <pubDate>Mon, 25 May 2026 00:00:00 +0000</pubDate>
+      <category>Blog</category>
+      <description>How FHIR-based interoperability, shared terminology and good data governance help hospitals connect to national health platforms and lifetime records.</description>
+      <enclosure url="https://adeahub.co/assets/images/blog/interoperability-national-health-systems.webp" length="33148" type="image/webp"/>
+    </item>
+    <item>
+      <title>The Rise of the Digital Front Door in Patient Engagement</title>
+      <link>https://adeahub.co/the-rise-of-the-digital-front-door-in-patient-engagement/</link>
+      <guid isPermaLink="true">https://adeahub.co/the-rise-of-the-digital-front-door-in-patient-engagement/</guid>
+      <pubDate>Fri, 22 May 2026 00:00:00 +0000</pubDate>
+      <category>Blog</category>
+      <description>What a digital front door is, why patients in Southeast Asia and the Middle East expect one, and how hospitals can connect booking, records and follow-up.</description>
+      <enclosure url="https://adeahub.co/assets/images/blog/digital-front-door-patient-engagement-lg.webp" length="32472" type="image/webp"/>
+    </item>
+    <item>
+      <title>HIMSS Stage 7: A Practical Guide to Digital Hospital Maturity</title>
+      <link>https://adeahub.co/himss-stage-7-a-practical-guide-to-digital-hospital-maturity/</link>
+      <guid isPermaLink="true">https://adeahub.co/himss-stage-7-a-practical-guide-to-digital-hospital-maturity/</guid>
+      <pubDate>Fri, 22 May 2026 00:00:00 +0000</pubDate>
+      <category>Blog</category>
+      <description>What HIMSS EMRAM Stage 7 means, how validation works, and a practical multi-year roadmap for hospitals working towards full digital maturity.</description>
+      <enclosure url="https://adeahub.co/assets/images/blog/himss-stage-7-digital-hospital-maturity-lg.webp" length="32248" type="image/webp"/>
+    </item>
+    <item>
+      <title>Hospitals may not be ready for AI… Here’s how they can be.</title>
+      <link>https://adeahub.co/hospitals-may-not-be-ready-for-ai-heres-how-they-can-be/</link>
+      <guid isPermaLink="true">https://adeahub.co/hospitals-may-not-be-ready-for-ai-heres-how-they-can-be/</guid>
+      <pubDate>Fri, 22 May 2026 00:00:00 +0000</pubDate>
+      <category>Blog</category>
+      <description>Why many hospitals are not yet ready for AI, the four constraints that hold it back, and the foundations to build first: data, interoperability and people.</description>
+      <enclosure url="https://adeahub.co/assets/images/blog/hospitals-ai-readiness-lg.webp" length="24282" type="image/webp"/>
+    </item>
+    <item>
+      <title>entomo labs signs agreement to acquire the Asia, Middle East, and Africa (AMEA) operations of Dedalus, strengthening its digital health offering</title>
+      <link>https://adeahub.co/entomo-labs-signs-agreement-to-acquire-the-asia-middle-east-and-africa-amea-operations-of-dedalus-strengthening-its-digital-health-offering/</link>
+      <guid isPermaLink="true">https://adeahub.co/entomo-labs-signs-agreement-to-acquire-the-asia-middle-east-and-africa-amea-operations-of-dedalus-strengthening-its-digital-health-offering/</guid>
+      <pubDate>Wed, 23 Jul 2025 00:00:00 +0000</pubDate>
+      <category>Newsroom</category>
+      <description>entomo labs signs an agreement to acquire the Asia, Middle East and Africa operations of Dedalus, strengthening its end-to-end digital health offering.</description>
+      <enclosure url="https://adeahub.co/assets/images/newsroom/entomo-labs-dedalus-amea-agreement.webp" length="25994" type="image/webp"/>
+    </item>
+  </channel>
+</rss>

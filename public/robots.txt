@@ -1,6 +1,10 @@
-# adeahub.co: all crawlers, including search and AI answer engines, are welcome.
+# adeahub.co: all crawlers are welcome, including search engines (Googlebot, Bingbot), AI search and
+# answer crawlers (OAI-SearchBot, Claude-SearchBot, PerplexityBot, Applebot) and AI training crawlers. The
+# training opt-out is a management decision (docs/SEO-AEO-content-review.md, A4). /embeds/ holds the animated
+# product previews, which are pictures inside other pages, not pages of their own.
 User-agent: *
 Allow: /
 Disallow: /embeds/
 
 Sitemap: https://adeahub.co/sitemap.xml
+Sitemap: https://adeahub.co/feed.xml

@@ -8,9 +8,9 @@
 /category/*                         /blogs/             301
 /author/*                           /about-us/          301
 /elementskit-content/*              /                   301
-/feed                               /blogs/             301
-/feed/                              /blogs/             301
-/comments/feed/                     /blogs/             301
+/feed                               /feed.xml           301
+/feed/                              /feed.xml           301
+/comments/feed/                     /feed.xml           301
 
 # WordPress (Yoast) sitemaps
 /sitemap_index.xml                  /sitemap.xml        301

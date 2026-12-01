@@ -111,6 +111,38 @@ def build_css():
                     "-o", out, "--minify"], cwd=ROOT, check=True, capture_output=True)
     return out
 
+# ───────────────────────── content dates ─────────────────────────
+GEN_RE = re.compile(r"<!-- site:(head|css|header|footer):start -->.*?<!-- site:\1:end -->", re.S)
+ICON_RE = re.compile(r'<svg\b[^>]*class="lucide[^"]*"[^>]*>.*?</svg>|<i\s+[^>]*data-lucide="[^"]*"[^>]*>\s*</i>', re.S)
+_LASTMOD, _SHOW = {}, {}
+def page_text(s):
+    """A page without its generated parts, so a rebuild (new ?v= hashes, header/footer edits) is not a content change."""
+    return None if s is None else re.sub(r"\s+", " ", ICON_RE.sub("<icon>", GEN_RE.sub("", s))).strip()
+
+def git_show(rev, rel):
+    if (rev, rel) not in _SHOW:
+        r = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=ROOT, capture_output=True, text=True)
+        _SHOW[(rev, rel)] = page_text(r.stdout) if r.returncode == 0 else None
+    return _SHOW[(rev, rel)]
+
+def content_lastmod(f):
+    """Date the page's own content last changed: today for uncommitted edits, else the newest commit that changed it.
+    Used for sitemap <lastmod> and WebPage dateModified (Google only trusts lastmod that tracks real changes)."""
+    if f in _LASTMOD: return _LASTMOD[f]
+    rel, today = "public/" + f, datetime.date.today().isoformat()
+    result = today
+    if git_show("HEAD", rel) == page_text(read(os.path.join(PUB, f))):
+        log = subprocess.run(["git", "log", "--format=%H %cs", "--", rel], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
+        commits = [l.split() for l in log if l.strip()]
+        for h, d in commits:
+            if git_show(h, rel) != git_show(h + "^", rel): result = d; break
+        else:
+            if commits: result = commits[-1][1]
+    _LASTMOD[f] = result
+    return result
+
+ALL_PAGES = []   # set in main(); lets a listing page (Blog, Newsroom) describe its articles
+
 # ───────────────────────── head / JSON-LD ─────────────────────────
 def abs_url(site, path): return site["url"].rstrip("/") + "/" + path
 
@@ -119,8 +151,10 @@ def org_node(site):
          "logo": {"@type": "ImageObject", "@id": abs_url(site, "#logo"), "url": abs_url(site, site["logo"]), "width": 511, "height": 146, "caption": site["name"]},
          "image": {"@id": abs_url(site, "#logo")}, "description": site["description"], "slogan": site["tagline"],
          "email": site["email"], "sameAs": site["sameAs"], "areaServed": site["areaServed"], "knowsAbout": site["knowsAbout"],
-         "parentOrganization": {"@type": "Organization", "name": site["parentOrganization"]},
+         "parentOrganization": dict({"@type": "Organization", "name": site["parentOrganization"]},
+                                    **({"url": site["parentOrganizationUrl"]} if site.get("parentOrganizationUrl") else {})),
          "contactPoint": [dict({"@type": "ContactPoint", "availableLanguage": "English"}, **c) for c in site["contactPoints"]]}
+    if site.get("address"): o["address"] = dict({"@type": "PostalAddress"}, **site["address"])
     return o
 
 def text_of(fragment):
@@ -150,8 +184,12 @@ def jsonld(site, page, s):
     webpage = {"@type": page["type"], "@id": url + "#webpage", "url": url, "name": page["title"], "description": page["description"],
                "isPartOf": {"@id": abs_url(site, "#website")}, "about": {"@id": abs_url(site, "#organization")},
                "inLanguage": site["language"], "primaryImageOfPage": {"@type": "ImageObject", "url": abs_url(site, f"assets/images/social/{page['key']}.jpg"), "width": 1200, "height": 630}}
+    if not page.get("noindex"): webpage["dateModified"] = content_lastmod(page["file"])
+    if "article" in page:   # an article's representative image is its own photo, not the title card
+        webpage["primaryImageOfPage"] = {"@type": "ImageObject", "url": abs_url(site, page["article"]["image"])}
     graph = [org_node(site),
              {"@type": "WebSite", "@id": abs_url(site, "#website"), "url": abs_url(site, ""), "name": site["name"],
+              **({"alternateName": site["alternateName"]} if site.get("alternateName") else {}),
               "description": site["tagline"], "publisher": {"@id": abs_url(site, "#organization")}, "inLanguage": site["language"]},
              webpage]
     if page["path"]:
@@ -167,6 +205,13 @@ def jsonld(site, page, s):
                 "description": page["description"], "url": url, "provider": {"@id": abs_url(site, "#organization")},
                 "brand": {"@type": "Brand", "name": site["name"]}, "areaServed": site["areaServed"]}
         graph.append(node); webpage["mainEntity"] = {"@id": url + "#service"}
+    kids = sorted([pg for pg in ALL_PAGES if "article" in pg and pg.get("parent", {}).get("path") == page["path"]],
+                  key=lambda k: k["article"]["published"], reverse=True)
+    if kids:   # Blog / Newsroom: the articles they list
+        graph.append({"@type": "ItemList", "@id": url + "#articles", "itemListOrder": "https://schema.org/ItemListOrderDescending",
+                      "numberOfItems": len(kids), "itemListElement": [
+                          {"@type": "ListItem", "position": i, "url": abs_url(site, k["path"]), "name": k["breadcrumb"]} for i, k in enumerate(kids, 1)]})
+        webpage["mainEntity"] = {"@id": url + "#articles"}
     if "article" in page:
         ar = page["article"]
         h1 = re.search(r"<h1\b[^>]*>(.*?)</h1>", s, re.S)
@@ -225,6 +270,7 @@ def head_html(site, page, p, s, js_v, base_v):
           f'<link rel="icon" href="{p}assets/images/brand/icon-192.png" type="image/png" sizes="192x192">',
           f'<link rel="apple-touch-icon" href="{p}apple-touch-icon.png">',
           f'<link rel="manifest" href="{p}site.webmanifest">',
+          f'<link rel="alternate" type="application/rss+xml" title="{site["name"]} blog and newsroom" href="{p}feed.xml">',
           f'<link rel="preload" href="{p}assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>']
     for pl in page.get("preload", []):
         extra = "".join(f' {k}="{esc(v if k != "imagesrcset" else ", ".join(p + x.strip() for x in v.split(",")))}"' for k, v in pl.items() if k not in ("href", "as"))
@@ -315,16 +361,15 @@ def build_embeds():
 # ───────────────────────── site files ─────────────────────────
 def site_files(site, pages):
     base = site["url"].rstrip("/")
-    today = datetime.date.today().isoformat()
-    def lastmod(f):
-        r = subprocess.run(["git", "log", "-1", "--format=%cs", "--", os.path.join("public", f)], cwd=ROOT, capture_output=True, text=True)
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", os.path.join("public", f)], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-        return today if (dirty or not r.stdout.strip()) else r.stdout.strip()
-    urls = "".join(f"  <url>\n    <loc>{base}/{pg['path']}</loc>\n    <lastmod>{lastmod(pg['file'])}</lastmod>\n    <priority>{pg['priority']}</priority>\n  </url>\n"
+    urls = "".join(f"  <url>\n    <loc>{base}/{pg['path']}</loc>\n    <lastmod>{content_lastmod(pg['file'])}</lastmod>\n    <priority>{pg['priority']}</priority>\n  </url>\n"
                    for pg in pages if not pg.get("noindex"))
     write(os.path.join(PUB, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n")
-    write(os.path.join(PUB, "robots.txt"), "# adeahub.co: all crawlers, including search and AI answer engines, are welcome.\n"
-          "User-agent: *\nAllow: /\nDisallow: /embeds/\n\n" f"Sitemap: {base}/sitemap.xml\n")
+    write_feed(site, pages)
+    write(os.path.join(PUB, "robots.txt"), "# adeahub.co: all crawlers are welcome, including search engines (Googlebot, Bingbot), AI search and\n"
+          "# answer crawlers (OAI-SearchBot, Claude-SearchBot, PerplexityBot, Applebot) and AI training crawlers. The\n"
+          "# training opt-out is a management decision (docs/SEO-AEO-content-review.md, A4). /embeds/ holds the animated\n"
+          "# product previews, which are pictures inside other pages, not pages of their own.\n"
+          "User-agent: *\nAllow: /\nDisallow: /embeds/\n\n" f"Sitemap: {base}/sitemap.xml\nSitemap: {base}/feed.xml\n")
     lines = [f"# {site['name']}", "", f"> {site['description']}", "",
              "Key facts: 35M+ users on the platform, 8,500+ health facilities, 200M+ patient records, 17+ locations, 25+ years of healthcare IT heritage. Parent company: entomo.", "",
              "## Products", ""]
@@ -339,7 +384,12 @@ def site_files(site, pages):
         lines += ["", "## Articles and press releases", ""]
         for pg in sorted(arts, key=lambda x: x["article"]["published"], reverse=True):
             lines.append(f"- [{pg['breadcrumb']}]({base}/{pg['path']}) ({pg['parent']['name']}, {pg['article']['published']}): {pg['description']}")
-    lines += ["", "## Contact", "", f"- General enquiries: {site['email']}"] + [f"- {c['contactType'].capitalize()}: {c['email']}" for c in site["contactPoints"]]
+    def contact(c):
+        who = c["contactType"].capitalize() + (f" ({c['areaServed']})" if c.get("areaServed") and c["contactType"] == "regional office" else "")
+        how = c.get("email") or (f"{c['telephone']} (toll-free, Malaysia)" if c.get("areaServed") == "MY" else c.get("telephone", ""))
+        return f"- {who}: {how}"
+    lines += ["", "## Contact", "", f"- General enquiries: {site['email']}"] + [contact(c) for c in site["contactPoints"]]
+    if site.get("address"): lines.append(f"- Headquarters: {site['address']['addressLocality']}, Malaysia")
     write(os.path.join(PUB, "llms.txt"), "\n".join(lines) + "\n")
     manifest = {"name": site["name"], "short_name": site["name"], "description": site["tagline"], "start_url": "/", "display": "browser",
                 "background_color": "#ffffff", "theme_color": site["themeColor"],
@@ -352,6 +402,26 @@ def site_files(site, pages):
         expires = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=365)).strftime("%Y-%m-%dT00:00:00.000Z")
         write(sec, f"Contact: mailto:{site['securityContact']}\nExpires: {expires}\nPreferred-Languages: en\n"
                    f"Canonical: {base}/.well-known/security.txt\n")
+
+def write_feed(site, pages):
+    """public/feed.xml: RSS 2.0 of the blog posts and press releases (feed readers, aggregators, answer engines)."""
+    base = site["url"].rstrip("/")
+    arts = sorted([pg for pg in pages if "article" in pg], key=lambda x: x["article"]["published"], reverse=True)
+    if not arts: return
+    def rfc822(d): return datetime.datetime.strptime(d, "%Y-%m-%d").strftime("%a, %d %b %Y 00:00:00 +0000")
+    items = []
+    for pg in arts:
+        u, img = f"{base}/{pg['path']}", pg["article"]["image"]
+        size = os.path.getsize(os.path.join(PUB, img)) if os.path.exists(os.path.join(PUB, img)) else 0
+        items.append(f"    <item>\n      <title>{esc(pg['breadcrumb'])}</title>\n      <link>{u}</link>\n      <guid isPermaLink=\"true\">{u}</guid>\n"
+                     f"      <pubDate>{rfc822(pg['article']['published'])}</pubDate>\n      <category>{esc(pg['parent']['name'])}</category>\n"
+                     f"      <description>{esc(pg['description'])}</description>\n"
+                     f"      <enclosure url=\"{base}/{img}\" length=\"{size}\" type=\"image/{img.rsplit('.', 1)[1]}\"/>\n    </item>\n")
+    write(os.path.join(PUB, "feed.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n  <channel>\n'
+          f"    <title>{esc(site['name'])} blog and newsroom</title>\n    <link>{base}/blogs/</link>\n"
+          f'    <atom:link href="{base}/feed.xml" rel="self" type="application/rss+xml"/>\n'
+          f"    <description>{esc(site['description'])}</description>\n    <language>{site['language']}</language>\n"
+          f"    <lastBuildDate>{rfc822(arts[0]['article']['published'])}</lastBuildDate>\n" + "".join(items) + "  </channel>\n</rss>\n")
 
 def security_txt_days_left():
     sec = os.path.join(PUB, ".well-known", "security.txt")
@@ -451,6 +521,7 @@ def main():
     cfg = json.load(open(os.path.join(ROOT, "src", "site.json")))
     site, pages = cfg["site"], list(cfg["pages"])
     pages.append(ensure_404(site))
+    ALL_PAGES[:] = pages
     for pg in pages:
         if len(pg["title"]) > 60: warn(f"{pg['file']}: title is {len(pg['title'])} chars (keep <= 60)")
         if not 110 <= len(pg["description"]) <= 160: warn(f"{pg['file']}: description is {len(pg['description'])} chars (aim for 120-160)")

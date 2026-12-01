@@ -116,3 +116,20 @@ Other old `/wp-content/uploads/…` files (images used only inside WordPress) wi
   and the CV decision. The careers form still goes through HubSpot on staging.
 - Launch items outside the repo: DNS move to Cloudflare (keep the Microsoft 365 mail records), domains on the Worker,
   zone security settings, HubSpot notifications, legal review of the privacy policy, Search Console.
+
+## 8. SEO and answer-engine round (2026-12-01, second commit)
+
+Technical only; no approved copy changed. Full description, launch settings and sources: [SEO-AEO.md](SEO-AEO.md).
+Content ideas waiting for management: [SEO-AEO-content-review.md](SEO-AEO-content-review.md).
+
+- Sitemap `<lastmod>` and new WebPage `dateModified` now track real content changes, not rebuilds.
+- Structured data: Organization gains headquarters (Kuala Lumpur), parent company URL, regional and phone contacts
+  (all as shown on Contact); WebSite gains `alternateName`; Blog and Newsroom list their articles (ItemList);
+  articles name their own photo as the page image.
+- RSS feed `/feed.xml` (linked in every page head, listed in robots.txt; WordPress `/feed/` redirects to it).
+- IndexNow key file and `tools/indexnow.py` (run after production releases once adeahub.co is live).
+- `data-nosnippet` on the product mock-ups (13 containers on 5 pages) so their sample data isn't quoted.
+- Production workers.dev address: `X-Robots-Tag: noindex` (`public/_headers`).
+- Images: About world map 214 KB → 77 KB (same look); careers team photos get 320 px versions.
+- robots.txt documents which crawlers are welcome; docs/FORMS-AND-SECURITY.md no longer recommends Bot Fight Mode.
+

@@ -26,6 +26,15 @@
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
+# the production workers.dev address is a copy of adeahub.co: keep it out of search (preview URLs such as
+# staging-adeahub… get X-Robots-Tag: noindex from Cloudflare automatically; this host does not)
+https://adeahub.misty-dawn-f588.workers.dev/*
+  X-Robots-Tag: noindex
+
+# the blog feed changes with each article; readers and crawlers should check it daily
+/feed.xml
+  Cache-Control: public, max-age=3600
+
 # rename an image or download to replace it before the 30 days are up
 /assets/images/*
   Cache-Control: public, max-age=2592000

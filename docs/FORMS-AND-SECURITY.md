@@ -136,7 +136,10 @@ Workers Logs are on (`observability` in `wrangler.jsonc`). Workers & Pages > ade
 These exist only on a zone, so they wait for the domain:
 - SSL/TLS > Edge Certificates: Minimum TLS 1.2, TLS 1.3 on, Always Use HTTPS on. Leave the zone's HSTS off
   (`_headers` sends it).
-- Security > WAF: Cloudflare Managed Ruleset on; Security > Bots: Bot Fight Mode on.
+- Security > WAF: Cloudflare Managed Ruleset on.
+- Security > Bots: **leave Bot Fight Mode off.** It cannot be bypassed by WAF rules and can challenge search and AI
+  crawlers (corrected 2026-12-01; this line used to say "on"). If bot protection is needed, use Super Bot Fight Mode
+  with skip rules for verified bots. The AI crawler settings for this zone are in [SEO-AEO.md](SEO-AEO.md).
 - Security > WAF > Rate limiting rule: `(http.request.method eq "POST" and starts_with(http.request.uri.path, "/api/forms/"))`,
   per IP, 10 requests per minute, action Block. This counts at the edge across every machine, unlike the Worker's.
 - Then switch the Content-Security-Policy to enforcing after a clean week of reports.

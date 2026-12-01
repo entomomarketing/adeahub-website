@@ -28,7 +28,8 @@ Links are relative (`../platform/`), so pages need a web server; opening them vi
 | `public/assets/images/` | `brand/ home/ hospitals/ logos/clients/ logos/hospitals/ team/ flags/ blog/ newsroom/ about/ careers/ social/` (`careers/` holds stock photos; credits in `docs/JOB-APPLICATIONS.md`) |
 | `public/assets/fonts/` | self-hosted Outfit (site) and Inter (only inside mock-ups), WOFF2 + OFL licences |
 | `public/assets/downloads/` | company profile PDF, media kit ZIP |
-| `public/robots.txt, sitemap.xml, llms.txt, site.webmanifest` | **generated** by the build |
+| `public/robots.txt, sitemap.xml, feed.xml, llms.txt, site.webmanifest` | **generated** by the build |
+| `public/<key>.txt`, `tools/indexnow.py` | IndexNow key file and submit tool (run after a production release is live; see `docs/SEO-AEO.md`) |
 | `src/site.json` | site facts + per-page title, description, schema type, social card. The single source of SEO metadata |
 | `src/css/site.css` | stylesheet source: fonts, header/footer CSS, Tailwind directives, polish layer |
 | `src/forms.json` | what each form may send (fields, required, HubSpot dropdown values); read by the Worker and the build |
@@ -60,7 +61,8 @@ It rewrites only the marked regions of each page and is idempotent:
 - `<!-- site:header:start/end -->` and `<!-- site:footer:start/end -->` from `tools/chrome.py`
 - `<i data-lucide="name" class="…"></i>` → inline Lucide SVG (downloaded once into `tools/icons/`)
 - compiles Tailwind 3.4.17 (standalone CLI, checksum-verified) and versions `site.css`/`site.js`/`base.css` URLs with `?v=<hash>`
-- writes sitemap.xml (lastmod from git), robots.txt, llms.txt, site.webmanifest, 404.html (first run)
+- writes sitemap.xml (lastmod = last commit that changed the page's own content, ignoring generated regions), feed.xml (RSS of articles), robots.txt, llms.txt, site.webmanifest, 404.html (first run)
+- JSON-LD per page: Organization, WebSite, WebPage (`dateModified`), BreadcrumbList, Service (products), FAQPage (FAQ blocks), Person (About), BlogPosting/NewsArticle (articles), ItemList (Blog, Newsroom). SEO/AEO setup and launch steps: `docs/SEO-AEO.md`; content ideas awaiting approval: `docs/SEO-AEO-content-review.md`
 - checks: one `<h1>` per page, every local link/asset exists, every `<img>` has `alt`, JSON-LD parses, no CDN leftovers, title ≤ 60 chars, description 120–160 chars, social card present
 
 **Never hand-edit generated regions, `site.css`, sitemap/robots/llms.txt.** Change `src/`, `tools/chrome.py` or `tailwind.config.js` and rebuild.
@@ -141,7 +143,7 @@ Each page: managed head → page `<style>`s → `site.css` → (moved body style
 - Scroll reveal: add `reveal` (fade up), `reveal-left`, `reveal-right`, plus `reveal-d1`…`reveal-d5` delays. Hidden states are scoped to `html.js` (set by an inline script in the head) so content is never invisible without JavaScript. Elements on screen at load reveal immediately.
 - Counters: write the final figure in the HTML (`<span class="counter">30,000+</span>`); `site.js` counts up to exactly that text. `data-target` is no longer needed.
 - Hospital carousels (home, customers): one set of `.ah-card`s in `.ah-cards-track`; the page script clones it for the loop and adds auto-scroll, drag/fling and `.ah-nav` arrows. Never duplicate cards by hand.
-- Product mock-ups (Care/Engage/Insights heroes, Insights AI chat, Care/WorkWise desktop frames) are pictures: wrapper `role="img"` + `aria-label`, inner `aria-hidden="true" inert`, fake controls `tabindex="-1"`. Keep that when editing them. Vision-section and Outbreak phone mock-ups stay HTML/CSS (live's screenshots of them are a downgrade).
+- Product mock-ups (Care/Engage/Insights heroes, Insights AI chat, Care/WorkWise desktop frames) are pictures: wrapper `role="img"` + `aria-label` + `data-nosnippet` (keeps their fictional UI text out of search snippets and AI answers), inner `aria-hidden="true" inert`, fake controls `tabindex="-1"`. Keep that when editing them. Vision-section and Outbreak phone mock-ups stay HTML/CSS (live's screenshots of them are a downgrade).
 - Homepage hero photo is a `<picture>` (AVIF/WebP, 720w/1406w, desktop only, preloaded with `fetchpriority="high"` via `src/site.json`).
 - Headings: one `<h1>`, no skipped levels. Hyphenated words in `<h1>`s are wrapped in `whitespace-nowrap` (headings use `text-wrap: balance`).
 

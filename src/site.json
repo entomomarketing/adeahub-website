@@ -1,7 +1,8 @@
 {
-  "_readme": "Site-wide facts and per-page SEO metadata. tools/build.py writes these into every page's <head> (title, description, canonical, Open Graph/Twitter tags, JSON-LD) and into sitemap.xml and llms.txt. Keep titles <= 60 characters and descriptions 120-160 characters; the build warns otherwise. Only state facts that are visible on the site.",
+  "_readme": "Site-wide facts and per-page SEO metadata. Organization facts (address, contact points) must match what the Contact page shows. tools/build.py writes these into every page's <head> (title, description, canonical, Open Graph/Twitter tags, JSON-LD) and into sitemap.xml and llms.txt. Keep titles <= 60 characters and descriptions 120-160 characters; the build warns otherwise. Only state facts that are visible on the site.",
   "site": {
     "name": "adeahub",
+    "alternateName": "adeahub.co",
     "url": "https://adeahub.co",
     "tagline": "Powering modern healthcare",
     "description": "adeahub is a digital health platform that connects patient apps, hospital information systems, health data exchange and analytics for hospitals, health systems and ministries of health across Asia, the Middle East and Africa.",
@@ -15,12 +16,18 @@
     "language": "en",
     "sameAs": ["https://www.linkedin.com/company/adeahub/"],
     "parentOrganization": "entomo",
+    "parentOrganizationUrl": "https://entomo.ai/",
+    "address": {"addressLocality": "Kuala Lumpur", "addressCountry": "MY"},
     "areaServed": ["Asia", "Middle East", "Africa"],
     "contactPoints": [
       {"contactType": "sales", "email": "sales@adeahub.co"},
       {"contactType": "customer support", "email": "support@adeahub.co"},
       {"contactType": "press", "email": "press@adeahub.co"},
-      {"contactType": "partnerships", "email": "partnerships@adeahub.co"}
+      {"contactType": "partnerships", "email": "partnerships@adeahub.co"},
+      {"contactType": "customer service", "telephone": "1800 819 624", "areaServed": "MY", "contactOption": "TollFree"},
+      {"contactType": "regional office", "email": "apac@adeahub.co", "areaServed": "Southeast and East Asia Pacific"},
+      {"contactType": "regional office", "email": "mea@adeahub.co", "areaServed": "Middle East, Asia and Africa"},
+      {"contactType": "regional office", "email": "ame@adeahub.co", "areaServed": "Americas and Europe"}
     ],
     "knowsAbout": ["Digital health platforms", "Hospital information systems", "Patient engagement", "FHIR interoperability", "Health information exchange", "Healthcare analytics", "Population health management", "Disease outbreak management", "Healthcare workforce management"]
   },
