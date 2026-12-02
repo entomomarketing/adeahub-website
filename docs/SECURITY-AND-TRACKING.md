@@ -44,21 +44,27 @@ event) also passed against the local Worker.
 | Google Search Console | Not confirmed | The Google account signed in on this computer (entomomarketing@gmail.com) has no access to an adeahub.co property, and there is no Google verification record in DNS or on the site. Either it is verified under another account (via GTM/GA), or not at all. |
 | Cookie consent | Decision | GA4 and HubSpot set cookies on the first page view and there is no cookie banner (same as WordPress today). HubSpot's banner script loads but no banner is configured. A banner is needed for visitors from the EU/UK; the privacy policy already describes the cookies. |
 
-### Changes needed in your Google and HubSpot accounts (not in the website)
-1. **GTM: count form submissions as leads.** New trigger: Custom Event, event name `hs_form_success`. New
-   Data Layer Variable `form_intent`. New tag: GA4 Event, measurement ID `G-Y6WB8T7M08`, event name `generate_lead`,
-   parameter `form_type` = `{{form_intent}}` (contact, demo, subscribe, careers). Publish. Then in GA4, Admin > Events,
-   mark `generate_lead` as a key event. It does nothing on WordPress (which never sends that event), so it is safe to
-   publish before launch. Optional tidy-up: the two `Request_a_demo` triggers on Elementor element IDs stop working
-   with the new site; the text-based triggers still cover those buttons.
-2. **Search Console: add a Domain property** `adeahub.co` (covers http/https/www) with the account marketing will
-   use, choose DNS verification, and have IT add the TXT record to Route 53 now; it moves with the other records at
-   launch. Then link it in GA4 (Admin > Product links > Search Console) and submit `https://adeahub.co/sitemap.xml`.
-   Also verify the site in Bing Webmaster Tools (it can import from Search Console).
+### Changes in your Google and HubSpot accounts (not in the website)
+1. **GTM: form submissions count as leads. Done 2026-12-02** (owner's go-ahead): container version 6 adds the
+   variable `DLV - form_intent`, the trigger `CE - website form submitted (hs_form_success)` and the tag
+   `GA4 - generate_lead (website form submitted)` (event `generate_lead`, parameter `form_type` = contact, demo,
+   subscribe or careers). Verified in the browser: a form success sends `generate_lead` to `G-Y6WB8T7M08`. It does
+   nothing on WordPress, which never sends that event. Three labelled test events (`form_type` = `test`) were sent
+   from staging to make the event appear in GA.
+   **Still to do:** GA4 > Admin > Events > Recent events: star `generate_lead` to make it a key event, once GA lists it
+   (GA's newer screens have no "create by name" button; new events usually appear within 24 hours). Don't use GA's
+   "Track as key event" suggestion for `/contact` page views; it would count visits, not leads.
+2. **Search Console: Domain property `adeahub.co` added 2026-12-02** to the account that holds entomo.ai, waiting
+   for verification. IT adds this TXT record at the root of adeahub.co in Route 53 (it moves with the other records
+   at launch), then click Verify in Search Console:
+   `google-site-verification=00n5KchH7MXlA_bR3J3KD3eBfZ4sK6uHbLNYl0r5I4w`
+   After verification: submit `https://adeahub.co/sitemap.xml`, link the property in GA4 (Admin > Product links >
+   Search Console links), and verify in Bing Webmaster Tools (it can import from Search Console).
 3. **GA4 settings worth checking:** Admin > Data retention (set 14 months; the default is 2), and an internal-traffic
    filter for office IPs if wanted.
 4. **HubSpot:** optional belt-and-braces: Settings > Marketing > Forms > Non-HubSpot forms: turn collection off for
    adeahub.co (the site has no forms HubSpot should collect).
+5. **Cookie consent:** not needed for now (owner, 2026-12-02: the site does not target EU/UK visitors).
 
 ## 3. Launch-day runbook (Cloudflare)
 
