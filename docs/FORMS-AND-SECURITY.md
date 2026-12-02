@@ -133,6 +133,12 @@ Workers Logs are on (`observability` in `wrangler.jsonc`). Workers & Pages > ade
 
 ## When adeahub.co moves to Cloudflare (zone settings)
 
+The complete launch runbook (DNS records to keep, TLS, Worker domains, WAF, rate limit, closing the workers.dev side
+door) and the 2026-12-02 security and tracking test report are in [SECURITY-AND-TRACKING.md](SECURITY-AND-TRACKING.md).
+Since 2026-12-02 a Turnstile token is only accepted on the hostname it was solved on, every form carries
+`data-hs-do-not-collect` (HubSpot's tracking code, loaded by GTM, would otherwise capture the forms itself), and the
+CSP allows HubSpot's tracking, banner and collected-forms hosts.
+
 These exist only on a zone, so they wait for the domain:
 - SSL/TLS > Edge Certificates: Minimum TLS 1.2, TLS 1.3 on, Always Use HTTPS on. Leave the zone's HSTS off
   (`_headers` sends it).

@@ -133,3 +133,13 @@ Content ideas waiting for management: [SEO-AEO-content-review.md](SEO-AEO-conten
 - Images: About world map 214 KB → 77 KB (same look); careers team photos get 320 px versions.
 - robots.txt documents which crawlers are welcome; docs/FORMS-AND-SECURITY.md no longer recommends Bot Fight Mode.
 
+## 9. Security and tracking round (2026-12-02)
+
+Report and launch runbook: [SECURITY-AND-TRACKING.md](SECURITY-AND-TRACKING.md).
+- Forms: `data-hs-do-not-collect` on all four (HubSpot's collected-forms script would have captured them, including
+  careers); the build requires it.
+- Worker: Turnstile tokens bound to the hostname they were solved on; Unicode line separators become spaces instead of
+  joining words.
+- CSP (report-only): HubSpot tracking, banner and collected-forms hosts allowed.
+- `tools/test_forms.py`: re-runnable form validation tests with a built-in HubSpot stand-in (31 checks).
+

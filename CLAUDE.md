@@ -82,8 +82,8 @@ Worker, and never change `name` in `wrangler.jsonc`.
 
 ## Forms and security
 
-Read `docs/FORMS-AND-SECURITY.md` before touching a form, `src/worker.js`, `_headers` or the tag loader.
-- Forms are `<form data-form="contact|demo|subscribe|careers">` with HubSpot internal field names, the honeypot `.hp-field`
+Read `docs/FORMS-AND-SECURITY.md` before touching a form, `src/worker.js`, `_headers` or the tag loader. Security and tracking test report, launch runbook and `tools/test_forms.py`: `docs/SECURITY-AND-TRACKING.md`.
+- Forms are `<form data-form="contact|demo|subscribe|careers" data-hs-do-not-collect>` (the attribute stops HubSpot's tracking code from capturing them a second time) with HubSpot internal field names, the honeypot `.hp-field`
   (`hs_website`), the required consent checkbox `website_consent_given`, `<div class="form-turnstile">` and
   `<p class="form-status" role="alert" hidden>`. `build.py` fails otherwise. Pages react to `form:success`.
 - Change fields or options in `src/forms.json` first; values must equal the HubSpot dropdown values.

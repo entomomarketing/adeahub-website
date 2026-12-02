@@ -464,6 +464,7 @@ def check_forms(rel, s, schema):
         if spec.get("consent") and not any(re.search(r"\brequired\b", a) and 'value="true"' in a for _, a in names.get("website_consent_given", [])):
             err(f"{rel}: form \"{intent}\" lacks the required consent checkbox (name=\"website_consent_given\" value=\"true\" required)")
         if 'class="form-turnstile"' not in body: err(f"{rel}: form \"{intent}\" lacks the Turnstile slot <div class=\"form-turnstile\">")
+        if "data-hs-do-not-collect" not in attrs: err(f"{rel}: form \"{intent}\" lacks data-hs-do-not-collect (HubSpot's tracking code would capture it a second time; careers must never reach HubSpot)")
         if 'class="form-status' not in body: err(f"{rel}: form \"{intent}\" lacks <p class=\"form-status\" role=\"alert\" hidden>")
 
 def check_redirects():

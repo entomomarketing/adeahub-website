@@ -40,7 +40,8 @@ function hostList(env) {
   return (env.PRODUCTION_HOSTS || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
 }
 function clean(value, multiline) {
-  let v = String(value == null ? "" : value).normalize("NFC").replace(CONTROL, "");
+  // Unicode line/paragraph separators and NEL are line breaks, not junk: keep the break (a space on one-line fields)
+  let v = String(value == null ? "" : value).normalize("NFC").replace(/[\u2028\u2029\u0085]/g, "\n").replace(CONTROL, "");
   if (multiline) {
     v = v.replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n");
     return v.split("\n").map(l => l.trim()).join("\n").trim();
@@ -109,7 +110,7 @@ function validate(intent, fields) {
   if (spec.consent && !consent) errors.push({ field: CONSENT, reason: "please tick the consent box" });
   return { errors, cleaned };
 }
-async function turnstileOk(env, token, ip) {
+async function turnstileOk(env, token, ip, hostname) {
   if (!env.TURNSTILE_SECRET) { console.log("turnstile: not configured, skipping"); return true; }
   if (!token || typeof token !== "string" || token.length > 2048) return false;
   const body = new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token });
@@ -117,8 +118,14 @@ async function turnstileOk(env, token, ip) {
   try {
     const r = await fetch(TURNSTILE_VERIFY, { method: "POST", body, signal: AbortSignal.timeout(8000) });
     const d = await r.json();
-    if (!d.success) console.log("turnstile: rejected", JSON.stringify(d["error-codes"] || []));
-    return !!d.success;
+    if (!d.success) { console.log("turnstile: rejected", JSON.stringify(d["error-codes"] || [])); return false; }
+    // a token only counts on the address it was solved on, so one earned on adeahub.co can't be replayed against
+    // another copy of the site (workers.dev, staging) that sits outside the zone's firewall rules.
+    // Cloudflare's public test secrets (1x000..., 2x000..., 3x000...) answer with a dummy hostname, so they are exempt.
+    if (hostname && d.hostname && d.hostname !== hostname && !/^[123]x0{20,}/.test(env.TURNSTILE_SECRET)) {
+      console.log("turnstile: hostname mismatch", d.hostname, hostname); return false;
+    }
+    return true;
   } catch (e) { console.log("turnstile: verify failed", String(e)); return false; }
 }
 // The [name, value] pairs HubSpot receives. Most intents send every cleaned field as it is. An intent with a
@@ -162,7 +169,7 @@ async function handleForm(request, env, url, intent) {
   if (env.RL_INTENT && !(await env.RL_INTENT.limit({ key: intent + ":" + ip })).success) return json(429, { ok: false, code: "rate_limited", retryAfter: 60 }, { "Retry-After": "60" });
   const fields = body.fields && typeof body.fields === "object" && !Array.isArray(body.fields) ? body.fields : {};
   if (fields[HONEYPOT]) { console.log("honeypot: dropped", intent); return json(200, { ok: true }); }
-  if (!(await turnstileOk(env, body.turnstile, ip))) return json(403, { ok: false, code: "turnstile" });
+  if (!(await turnstileOk(env, body.turnstile, ip, url.hostname))) return json(403, { ok: false, code: "turnstile" });
   const { errors, cleaned } = validate(intent, fields);
   if (errors.length) return json(400, { ok: false, code: "validation", errors });
 
