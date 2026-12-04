@@ -502,6 +502,9 @@ def check_forms(rel, s, schema):
         if 'class="form-turnstile"' not in body: err(f"{rel}: form \"{intent}\" lacks the Turnstile slot <div class=\"form-turnstile\">")
         if "data-hs-do-not-collect" not in attrs: err(f"{rel}: form \"{intent}\" lacks data-hs-do-not-collect (HubSpot's tracking code would capture it a second time; careers must never reach HubSpot)")
         if 'class="form-status' not in body: err(f"{rel}: form \"{intent}\" lacks <p class=\"form-status\" role=\"alert\" hidden>")
+        if spec.get("delivery") == "email":   # careers: emailed, never HubSpot, and not counted as a sales lead
+            if "hubspotVar" in spec or not spec.get("email", {}).get("toVar"): err(f"src/forms.json: intent {intent} is emailed: it needs an \"email\" block with toVar and no hubspotVar")
+            if "data-track-event=" not in attrs: err(f"{rel}: form \"{intent}\" needs data-track-event (otherwise Tag Manager counts it as a lead)")
 
 def check_redirects():
     """public/_redirects (Cloudflare static redirects for retired WordPress URLs): every target must exist."""

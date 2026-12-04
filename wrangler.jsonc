@@ -28,7 +28,7 @@
     "html_handling": "auto-trailing-slash",
     "run_worker_first": ["/api/*"]
   },
-  // Workers Logs: rejected submissions, Turnstile failures and CSP reports are kept (filter on "hubspot",
+  // Workers Logs: rejected submissions, Turnstile failures and CSP reports are kept (filter on "hubspot", "mail",
   // "turnstile", "honeypot", "csp-report")
   "observability": { "enabled": true },
   "vars": {
@@ -48,9 +48,17 @@
     "CONSENT_TEXT": "I agree to adeahub processing the details I have entered for the purpose of this request, as described in the privacy policy (https://adeahub.co/privacy-policy/).",
     "CONSENT_TEXT_VERSION": "2026-12-01-v2",
     // set to "hubspot" once the consent properties exist on the HubSpot forms (docs/FORMS-AND-SECURITY.md, consent)
-    "CONSENT_FORWARD": "off"
+    "CONSENT_FORWARD": "off",
+    // job applications (careers form) are emailed through Microsoft Graph, never sent to HubSpot:
+    // from MAIL_FROM to CAREERS_MAIL_TO, by the Entra app "adeahub website mailer" (docs/CAREERS-EMAIL-SETUP.md).
+    // MS_TENANT_ID and MS_CLIENT_ID come from IT; until both are set the careers form answers "not taking submissions yet"
+    "MS_TENANT_ID": "",
+    "MS_CLIENT_ID": "",
+    "MAIL_FROM": "marketing@adeahub.co",
+    "CAREERS_MAIL_TO": "careers@adeahub.co"
   },
-  // TURNSTILE_SECRET is a secret (Workers & Pages > adeahub > Settings > Variables and Secrets), never in a file.
+  // TURNSTILE_SECRET and MS_CLIENT_SECRET are secrets (Workers & Pages > adeahub > Settings > Variables and Secrets),
+  // never in a file.
   // Rate limits (counters per Cloudflare location; period 10 or 60). namespace_id is account-wide, so these must
   // stay different from the entomo Worker's 1001/1002:
   // RL_INTENT = 5 posts a minute from one IP to one form, RL_GLOBAL = 120 posts a minute to all forms

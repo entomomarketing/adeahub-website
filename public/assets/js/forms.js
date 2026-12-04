@@ -1,12 +1,14 @@
 /* adeahub website forms. Binds every <form data-form="<intent>"> (contact, demo, subscribe, careers; the schema is
    src/forms.json) and posts it as JSON to this site's own Worker, POST /api/forms/<intent> (src/worker.js), which
-   validates it again, checks the Cloudflare Turnstile token and forwards it to HubSpot.
+   validates it again, checks the Cloudflare Turnstile token and delivers it (HubSpot; careers by email, never HubSpot).
 
    Markup a form needs (tools/build.py checks it): field names = HubSpot internal names; the honeypot
    <input name="hs_website"> inside .hp-field; the consent checkbox name="website_consent_given" value="true" required;
    an empty <div class="form-turnstile"></div>; <p class="form-status" role="alert" hidden></p>.
    On success the form dispatches "form:success" (detail: { intent, fields }) for the page to show its thank-you
-   state; a form with data-done="label" instead just relabels its button. See docs/FORMS-AND-SECURITY.md. */
+   state; a form with data-done="label" instead just relabels its button. Optional: data-fallback-email (the address
+   error messages offer instead of hello@) and data-track-event (the dataLayer event on success instead of
+   "hs_form_success", which Tag Manager counts as a lead). See docs/FORMS-AND-SECURITY.md. */
 (function () {
   "use strict";
   var API_PATH = "/api/forms/";
@@ -63,7 +65,8 @@
   function clearStatus(form) { var st = statusEl(form); if (st) { st.hidden = true; st.textContent = ""; delete st.dataset.turnstile; } }
 
   function track(form) {
-    try { (window.dataLayer = window.dataLayer || []).push({ event: "hs_form_success", form_intent: form.dataset.form }); } catch (e) {}
+    var ev = /^[a-z_]{3,40}$/.test(form.dataset.trackEvent || "") ? form.dataset.trackEvent : "hs_form_success";
+    try { (window.dataLayer = window.dataLayer || []).push({ event: ev, form_intent: form.dataset.form }); } catch (e) {}
   }
   function succeed(form, fields) {
     form.classList.add("is-sent");
@@ -88,7 +91,8 @@
     return name.replace(/_/g, " ");
   }
   function fail(form, err) {
-    var mail = '<a href="mailto:' + FALLBACK + '">' + FALLBACK + "</a>";
+    var to = /^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(form.dataset.fallbackEmail || "") ? form.dataset.fallbackEmail : FALLBACK;
+    var mail = '<a href="mailto:' + to + '">' + to + "</a>";
     var msg = "Something went wrong and nothing was sent. Please try again, or email " + mail + ".";
     var code = err && err.code;
     if (code === "validation") {

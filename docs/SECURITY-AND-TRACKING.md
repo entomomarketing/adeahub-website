@@ -48,7 +48,7 @@ event) also passed against the local Worker.
 1. **GTM: form submissions count as leads. Done 2026-12-02** (owner's go-ahead): container version 6 adds the
    variable `DLV - form_intent`, the trigger `CE - website form submitted (hs_form_success)` and the tag
    `GA4 - generate_lead (website form submitted)` (event `generate_lead`, parameter `form_type` = contact, demo,
-   subscribe or careers). Verified in the browser: a form success sends `generate_lead` to `G-Y6WB8T7M08`. It does
+   subscribe; careers sends `job_application_submitted` instead since 2026-12-04, so job applications are not leads). Verified in the browser: a form success sends `generate_lead` to `G-Y6WB8T7M08`. It does
    nothing on WordPress, which never sends that event. Three labelled test events (`form_type` = `test`) were sent
    from staging to make the event appear in GA.
    **Still to do:** GA4 > Admin > Events > Recent events: star `generate_lead` to make it a key event, once GA lists it

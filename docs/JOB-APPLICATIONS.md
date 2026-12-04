@@ -5,10 +5,10 @@ makes no promise that roles will open. It exists only in this repository: adeahu
 
 ## The form ("Introduce yourself")
 
-The page has its own form, `<form data-form="careers">`, sent the same way as the contact, demo and newsletter
-forms: `public/assets/js/forms.js` posts it to the site's Worker (`POST /api/forms/careers`), which applies every
-check described in `docs/FORMS-AND-SECURITY.md` (origin, rate limit, honeypot, Turnstile, consent, field
-validation) and forwards it to HubSpot. On success the page shows its thank-you panel.
+The page has its own form, `<form data-form="careers">`, sent the same way as the other forms:
+`public/assets/js/forms.js` posts it to the site's Worker (`POST /api/forms/careers`), which applies every check
+described in `docs/FORMS-AND-SECURITY.md` (origin, rate limit, honeypot, Turnstile, consent, field validation). On
+success the page shows its thank-you panel.
 
 | field | name | required | checked as |
 |---|---|---|---|
@@ -22,40 +22,65 @@ validation) and forwards it to HubSpot. On success the page shows its thank-you 
 | Link to your CV or portfolio | `cv_url` | no | web address, as above |
 | About you | `about` | yes | up to 1,500 characters, at most three links |
 
-**Where it arrives in HubSpot.** HubSpot has no job-application form, so the Worker delivers this form through the
-existing **Contact** form (`HS_FORM_CONTACT`) with **Enquiry Type = Careers**, an option that form already has. Name,
-email, organisation and region go to HubSpot as fields. Everything else is written into the Contact form's message,
-one labelled line each, followed by what the person wrote:
+**Where it arrives: an email to careers@adeahub.co, never HubSpot** (since 2026-12-04). The Worker sends each
+application through Microsoft Graph **from marketing@adeahub.co to careers@adeahub.co**, with the applicant as
+Reply-To, so replying answers the applicant. Plain text, no copy in marketing@'s Sent Items:
 
 ```
-Careers application from the website
-Area of interest: Delivery and implementation
+From: marketing@adeahub.co        To: careers@adeahub.co        Reply-To: Aisha Rahman <aisha.rahman@example.com>
+Subject: Job application: Aisha Rahman (Delivery and implementation)
+
+Job application from the careers page of the adeahub website
+
+First name: Aisha
+Last name: Rahman
+Email: aisha.rahman@example.com
 Phone: +60 12 345 6789
-LinkedIn: https://linkedin.com/in/…
-CV or portfolio: https://drive.google.com/…
+Works or studies at: Example Hospital
+Area of interest: Delivery and implementation
+Based in: Southeast & East Asia Pacific
+LinkedIn: https://linkedin.com/in/aisha
+CV or portfolio: https://drive.example.com/cv.pdf
 
-Ten years implementing hospital systems…
+About them:
+Ten years implementing hospital systems across Malaysia and Brunei.
+
+--
+Sent from https://adeahub.co/careers/ on 2026-12-04 04:33 UTC.
+The applicant ticked the consent box: "I agree to adeahub processing …" (version 2026-12-01-v2).
+Reply to this email to answer the applicant. The links above were typed by the applicant: check them before opening.
 ```
 
-To find them in HubSpot: Contact form submissions (or contacts) where Enquiry Type is Careers. The mapping is the
-`hubspot` block of the `careers` intent in `src/forms.json`; `hubspotFields` in `src/worker.js` applies it. "Where
-you work or study now" is required because the Contact form requires Organisation.
+Applications sent from staging or a version preview have subjects starting `[TEST: staging]`.
 
-**No file upload.** HubSpot's form-submission API does not accept files, so the form asks for a link to a CV or a
-LinkedIn profile instead of an upload.
+- **Configuration:** the `careers` intent in `src/forms.json` (`"delivery": "email"`, the `email` block: recipient
+  setting, subject, labels); `deliverEmail` in `src/worker.js`; settings `MS_TENANT_ID`, `MS_CLIENT_ID`, `MAIL_FROM`,
+  `CAREERS_MAIL_TO` in `wrangler.jsonc` and the secret `MS_CLIENT_SECRET` in Cloudflare.
+- **Microsoft 365 side:** an Entra app that Exchange allows to send as marketing@adeahub.co only. Steps for IT:
+  [CAREERS-EMAIL-SETUP.md](CAREERS-EMAIL-SETUP.md). Until it is set up, the form says it is not taking submissions
+  yet and offers careers@adeahub.co.
+- **If sending fails** (Microsoft unreachable, secret expired), the applicant sees an error that offers
+  careers@adeahub.co (`data-fallback-email` on the form); nothing is shown as sent that was not. Workers Logs: filter
+  on `mail`.
+- **Not a lead.** The form's success event is `job_application_submitted` (`data-track-event`), not the
+  `hs_form_success` event that Tag Manager counts as a lead in Google Analytics, so applications do not inflate lead
+  numbers. The HubSpot tracking code that Tag Manager loads on every page does not see the form
+  (`data-hs-do-not-collect`).
+- **Tests:** `tools/test_forms.py` checks the email (sender, recipient, Reply-To, subject, body, nothing sent to
+  HubSpot, a failure reported as a failure) against a local stand-in; nothing reaches Microsoft.
+
+**No file upload.** The form asks for links (LinkedIn, CV or portfolio), not files.
 
 ## If CV uploads are wanted later
 
-HubSpot's own embedded form is the supported way to take a file without an API key (the entomo website's role
-pages work this way). It needs a "Job application" form created in adeahub's HubSpot account with file-type
-properties, and a script that embeds and restyles it. That script was written and tested on 2026-11-17 and then
-replaced by the form above: it is `public/assets/js/job-apply.js` in commit `28b9f4a`, with the HubSpot setup steps
-in that commit's version of this file. Restoring it also means allowing HubSpot's hosts in the Content-Security-Policy
-again (same commit).
+Graph can attach files to the email (up to about 3 MB each in a single request). It would need: a file field on the
+form, the Worker accepting multipart uploads with a size limit and a file-type check (PDF and Word only), and a
+decision on scanning attachments before they reach a mailbox. Exchange Online Protection scans incoming attachments,
+but these are sent from inside the organisation. Links avoid all of that, which is why the form uses them.
 
-A dedicated HubSpot form would also keep applicants apart from sales enquiries and allow "set contacts as marketing
-contacts" to be switched off for them. With the Contact-form route, applicants are created the same way as any
-contact-form enquiry.
+(Before 2026-12-04 the form went to HubSpot through the Contact form with Enquiry Type Careers; an earlier version
+embedded a HubSpot job-application form, commit `28b9f4a`. Both are retired: the owner wants applications kept out of
+HubSpot.)
 
 ## Copy and people on the page
 
@@ -90,5 +115,4 @@ for stock used as general illustration, and a reason not to caption these people
 
 The entomo website generates one page per role from a JSON file per role (`tools/jobs/` in its repository), plus
 job-posting structured data for Google. The same model fits here: role pages listed on the careers page above the
-"Introduce yourself" form. Roles with applications by CV are the point at which the embedded HubSpot form above is
-worth setting up.
+"Introduce yourself" form, each sending its applications by email the same way (the role in the subject).

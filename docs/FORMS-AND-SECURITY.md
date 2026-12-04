@@ -17,8 +17,10 @@ The GUIDs and field names were read from the HubSpot forms the live adeahub.co p
 the Worker and HubSpot cannot drift apart. adeahub.co's own newsletter form is a WordPress (Elementor) form, so
 HubSpot has no newsletter form to reuse.
 
-A fourth form, `careers` on the careers page, takes the same route. It has no HubSpot form of its own: the Worker
-delivers it through the Contact form with Enquiry Type Careers. See `docs/JOB-APPLICATIONS.md`.
+A fourth form, `careers` on the careers page, takes the same route up to delivery and then **never reaches HubSpot**:
+the Worker emails each application through Microsoft Graph from marketing@adeahub.co to careers@adeahub.co
+(`"delivery": "email"` in `src/forms.json`, `deliverEmail` in `src/worker.js`). See `docs/JOB-APPLICATIONS.md`; the
+Microsoft 365 setup is `docs/CAREERS-EMAIL-SETUP.md`.
 
 ## How a submission travels
 

@@ -23,20 +23,20 @@
       "consent": true
     },
     "careers": {
-      "_about": "The careers page's own form. HubSpot has no job-application form, so it is delivered through the Contact form with the enquiry type Careers: only the 'send' fields go to HubSpot as fields, and everything else is written into the Contact form's message.",
+      "_about": "The careers page's own form. Never sent to HubSpot: the Worker emails each application through Microsoft Graph, from MAIL_FROM (marketing@adeahub.co) to the address in toVar (careers@adeahub.co), with the applicant as Reply-To. See docs/JOB-APPLICATIONS.md and docs/CAREERS-EMAIL-SETUP.md.",
       "page": "careers/index.html",
-      "hubspotVar": "HS_FORM_CONTACT",
+      "delivery": "email",
       "required": ["firstname", "lastname", "email", "company", "about"],
       "optional": ["phone", "region", "job_area", "linkedin_url", "cv_url"],
       "consent": true,
-      "hubspot": {
-        "send": ["firstname", "lastname", "email", "company", "region"],
-        "fixed": { "enquiry_type": "Careers" },
-        "message": {
-          "title": "Careers application from the website",
-          "lines": [["Area of interest", "job_area"], ["Phone", "phone"], ["LinkedIn", "linkedin_url"], ["CV or portfolio", "cv_url"]],
-          "body": "about"
-        }
+      "email": {
+        "toVar": "CAREERS_MAIL_TO",
+        "subject": "Job application",
+        "title": "Job application from the careers page of the adeahub website",
+        "lines": [["First name", "firstname"], ["Last name", "lastname"], ["Email", "email"], ["Phone", "phone"],
+                  ["Works or studies at", "company"], ["Area of interest", "job_area"], ["Based in", "region"],
+                  ["LinkedIn", "linkedin_url"], ["CV or portfolio", "cv_url"]],
+        "body": ["About them", "about"]
       }
     }
   },

@@ -88,13 +88,15 @@ Read `docs/FORMS-AND-SECURITY.md` before touching a form, `src/worker.js`, `_hea
   (`hs_website`), the required consent checkbox `website_consent_given`, `<div class="form-turnstile">` and
   `<p class="form-status" role="alert" hidden>`. `build.py` fails otherwise. Pages react to `form:success`.
 - Change fields or options in `src/forms.json` first; values must equal the HubSpot dropdown values.
-- Never put secrets in files: `TURNSTILE_SECRET` is a Worker secret. Never reuse the entomo Worker's Turnstile
+- Never put secrets in files: `TURNSTILE_SECRET` and `MS_CLIENT_SECRET` are Worker secrets. Never reuse the entomo Worker's Turnstile
   widget or rate-limit namespace ids.
 - Never submit real test data to HubSpot without the owner's go-ahead (it creates contacts and may notify sales);
   test locally with the stand-in described in the doc.
-- The careers form has no HubSpot form of its own: the Worker delivers it through the Contact form with Enquiry Type
-  Careers and writes the extra answers into the message (`hubspot` block in `src/forms.json`, `docs/JOB-APPLICATIONS.md`).
-  It takes links, not file uploads. Careers copy uses only facts already on the site; do not invent perks, process
+- The careers form never reaches HubSpot (owner's rule, 2026-12-04): the Worker emails each application through
+  Microsoft Graph from marketing@adeahub.co to careers@adeahub.co, applicant as Reply-To (`"delivery": "email"` in
+  `src/forms.json`, `docs/JOB-APPLICATIONS.md`, IT setup `docs/CAREERS-EMAIL-SETUP.md`). Its success event is
+  `job_application_submitted` (`data-track-event`), so it is not counted as a lead. Never send a real test email to
+  careers@ without the owner's go-ahead. It takes links, not file uploads. Careers copy uses only facts already on the site; do not invent perks, process
   promises or open roles, and do not present the stock photos as staff. The team strip mirrors the About page.
 
 ## Relationship to the live site (adeahub.co)

@@ -112,8 +112,8 @@ Other old `/wp-content/uploads/…` files (images used only inside WordPress) wi
 
 - **AH Connect update** (awaiting the product head): kept out of this commit. It is parked as a git stash and in
   `~/Documents/adeahub/_parked/ah-connect-update-2026-11-18/`, and restored to the working tree uncommitted afterwards.
-- **Careers form delivery** (send from a Gmail account to hr@adeahub.co, no HubSpot): waiting for the Gmail address
-  and the CV decision. The careers form still goes through HubSpot on staging.
+- **Careers form delivery:** built 2026-12-04 (section 11). It sends from marketing@adeahub.co to careers@adeahub.co,
+  with no HubSpot; this replaces the earlier Gmail-to-hr@ plan. It is waiting for IT to create the Microsoft 365 app.
 - Launch items outside the repo: DNS move to Cloudflare (keep the Microsoft 365 mail records), domains on the Worker,
   zone security settings, HubSpot notifications, legal review of the privacy policy, Search Console.
 
@@ -162,3 +162,23 @@ Same on-page treatment as the entomo PX site. Technical only; no approved copy c
   links to a page from its content; `--keywords` prints where each keyword appears.
 - Checked, nothing to change: titles (all ≤ 60 characters) and descriptions (120–160), alt text, image sizes and
   dimensions, file names, article dates in `<time>`.
+
+## 11. Careers form: email instead of HubSpot (2026-12-04)
+
+Owner's request: job applications are sent as an email **from marketing@adeahub.co to careers@adeahub.co**, without
+HubSpot. Details: [JOB-APPLICATIONS.md](JOB-APPLICATIONS.md); Microsoft 365 steps for IT:
+[CAREERS-EMAIL-SETUP.md](CAREERS-EMAIL-SETUP.md).
+
+- `src/worker.js`: intents with `"delivery": "email"` are sent through Microsoft Graph (`sendMail`, app-only sign-in)
+  and never reach the HubSpot code. The message is plain text, the applicant is the Reply-To, and no copy is kept in
+  Sent Items. Staging subjects start `[TEST: staging]`. A failure is reported to the applicant, with careers@ as the
+  fallback address. The careers block that relayed applications through HubSpot's Contact form is removed.
+- `src/forms.json`: `careers` has `"delivery": "email"` and an `email` block (recipient setting, subject, labels).
+- `wrangler.jsonc`: `MS_TENANT_ID`, `MS_CLIENT_ID` (empty until IT sends them), `MAIL_FROM`, `CAREERS_MAIL_TO`. The secret
+  `MS_CLIENT_SECRET` is entered in Cloudflare. Until all are set the careers form answers "not taking submissions yet".
+- `forms.js` and the careers form:
+  - `data-fallback-email="careers@adeahub.co"`;
+  - `data-track-event="job_application_submitted"`, so applications are no longer counted as `generate_lead`.
+- Build check: an emailed form needs an `email` block and its own tracking event.
+- `tools/test_forms.py`: Microsoft sign-in and Graph stand-in; 44/44 checks pass (13 new for careers).
+- Privacy policy (draft, with legal): Microsoft added to the service providers, for job applications by email.

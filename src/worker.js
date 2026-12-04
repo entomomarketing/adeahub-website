@@ -2,14 +2,21 @@
    (assets.run_worker_first in wrangler.jsonc), so pages never wait on code.
 
    POST /api/forms/<intent>  checks the origin, size and rate, drops honeypot hits, verifies Cloudflare Turnstile,
-                             validates and cleans every field against src/forms.json, then forwards the submission to
-                             HubSpot's Forms API (portal HS_PORTAL, one HubSpot form per intent; the careers form goes
-                             through the Contact form with the enquiry type Careers, see hubspotFields).
+                             validates and cleans every field against src/forms.json, then delivers the submission:
+                             to HubSpot's Forms API (portal HS_PORTAL, one HubSpot form per intent), or, for an intent
+                             with "delivery": "email" (careers), as an email sent through Microsoft Graph from MAIL_FROM
+                             to the intent's recipient (deliverEmail). An emailed intent never reaches HubSpot.
    POST /api/csp-report      receives Content-Security-Policy reports and logs them (Workers Logs).
 
    Settings (wrangler.jsonc vars; secrets in the dashboard or with `wrangler versions secret put`):
      TURNSTILE_SECRET  secret of the "adeahub website" Turnstile widget; unset = tokens are not verified (logged).
      HS_FORM_<INTENT>  HubSpot form GUID per intent; empty = that form answers 503 "not_configured".
+     MS_TENANT_ID, MS_CLIENT_ID  Microsoft Entra tenant id and application (client) id of the "adeahub website mailer"
+                       app, which Exchange allows to send as MAIL_FROM only (docs/CAREERS-EMAIL-SETUP.md).
+     MS_CLIENT_SECRET  secret: that app's client secret.
+     MAIL_FROM         the mailbox emails are sent from (marketing@adeahub.co).
+     CAREERS_MAIL_TO   where job applications are sent (careers@adeahub.co).
+                       Any of these empty = the careers form answers 503 "not_configured".
      PRODUCTION_HOSTS  hosts whose submissions are real; anywhere else (staging, version previews) they reach
                        HubSpot marked "[TEST: staging]" and without the visitor cookie.
      CONSENT_FORWARD   "hubspot" once the consent properties exist on the HubSpot forms (docs/FORMS-AND-SECURITY.md);
@@ -21,6 +28,8 @@ import SCHEMA from "./forms.json";
 
 const MAX_BODY = 16 * 1024;
 const HUBSPOT = "https://api-na2.hsforms.com/submissions/v3/integration/submit/";
+const MS_LOGIN = "https://login.microsoftonline.com/";
+const MS_GRAPH = "https://graph.microsoft.com/v1.0";
 const TURNSTILE_VERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const TEST_PREFIX = "[TEST: staging] ";
 const HONEYPOT = "hs_website";
@@ -128,20 +137,65 @@ async function turnstileOk(env, token, ip, hostname) {
     return true;
   } catch (e) { console.log("turnstile: verify failed", String(e)); return false; }
 }
-// The [name, value] pairs HubSpot receives. Most intents send every cleaned field as it is. An intent with a
-// "hubspot" block (careers) is delivered through another form: it sends only the listed fields, adds the fixed
-// ones, and writes the remaining answers into that form's message, one labelled line each, then the free text.
-function hubspotFields(spec, cleaned) {
-  const map = spec.hubspot;
-  if (!map) return Object.entries(cleaned);
-  const out = map.send.filter(n => cleaned[n]).map(n => [n, cleaned[n]]);
-  for (const [name, value] of Object.entries(map.fixed || {})) out.push([name, value]);
-  const lines = [map.message.title];
-  for (const [label, name] of map.message.lines) if (cleaned[name]) lines.push(label + ": " + cleaned[name]);
-  if (cleaned[map.message.body]) lines.push("", cleaned[map.message.body]);
-  out.push(["message", lines.join("\n")]);
-  return out;
+// ---- email delivery (careers): Microsoft Graph, app-only. The app has no tenant-wide permission in Entra ID; Exchange
+// RBAC for Applications lets it send as MAIL_FROM and nothing else (docs/CAREERS-EMAIL-SETUP.md).
+let graphToken = null;   // { value, expires }, reused while this isolate lives
+function mailConfigured(env, spec) {
+  return !!(env.MS_TENANT_ID && env.MS_CLIENT_ID && env.MS_CLIENT_SECRET && env.MAIL_FROM && spec.email && env[spec.email.toVar]);
 }
+async function graphAccessToken(env) {
+  if (graphToken && graphToken.expires > Date.now() + 60000) return graphToken.value;
+  const body = new URLSearchParams({ client_id: env.MS_CLIENT_ID, client_secret: env.MS_CLIENT_SECRET,
+                                     scope: "https://graph.microsoft.com/.default", grant_type: "client_credentials" });
+  const r = await fetch((env.MS_LOGIN_URL || MS_LOGIN) + encodeURIComponent(env.MS_TENANT_ID) + "/oauth2/v2.0/token",
+                        { method: "POST", body, signal: AbortSignal.timeout(10000) });
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (!r.ok || !d.access_token) {   // e.g. 401 invalid_client = the client secret expired or was replaced
+    console.log("mail: token rejected", r.status, d.error || "", (d.error_codes || []).join(","));
+    return "";
+  }
+  graphToken = { value: d.access_token, expires: Date.now() + (Number(d.expires_in) || 3000) * 1000 };
+  return graphToken.value;
+}
+// Plain text, one labelled line per answer, then the free text and how it was sent. Plain text keeps anything the
+// applicant typed from being rendered as HTML in the recipient's mail client.
+function emailText(spec, cleaned, meta) {
+  const m = spec.email, out = [m.title, ""];
+  for (const [label, name] of m.lines) if (cleaned[name]) out.push(label + ": " + cleaned[name]);
+  if (cleaned[m.body[1]]) out.push("", m.body[0] + ":", cleaned[m.body[1]]);
+  out.push("", "--", "Sent from " + meta.pageUri + " on " + meta.when + " UTC.");
+  if (spec.consent) out.push("The applicant ticked the consent box: \"" + meta.consentText + "\" (version " + meta.consentVersion + ").");
+  out.push("Reply to this email to answer the applicant. The links above were typed by the applicant: check them before opening.");
+  return out.join("\n");
+}
+async function deliverEmail(env, intent, spec, cleaned, meta, production) {
+  if (!mailConfigured(env, spec)) { console.log("mail: not configured", intent); return json(503, { ok: false, code: "not_configured" }); }
+  let token = "";
+  try { token = await graphAccessToken(env); } catch (e) { console.log("mail: sign-in unreachable", String(e)); }
+  if (!token) return json(502, { ok: false, code: "mail" });
+  const name = [cleaned.firstname, cleaned.lastname].filter(Boolean).join(" ");
+  const subject = (production ? "" : TEST_PREFIX) + spec.email.subject + ": " + name + (cleaned.job_area ? " (" + cleaned.job_area + ")" : "");
+  const message = {
+    subject: subject.slice(0, 250),
+    body: { contentType: "Text", content: emailText(spec, cleaned, meta) },
+    toRecipients: [{ emailAddress: { address: env[spec.email.toVar] } }],
+    replyTo: [{ emailAddress: { address: cleaned.email, name } }]
+  };
+  let r;
+  try {   // no copy in MAIL_FROM's Sent Items: the application lives in the recipient's mailbox only
+    r = await fetch((env.MS_GRAPH_URL || MS_GRAPH) + "/users/" + encodeURIComponent(env.MAIL_FROM) + "/sendMail", {
+      method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ message, saveToSentItems: false }), signal: AbortSignal.timeout(10000)
+    });
+  } catch (e) { console.log("mail: graph unreachable", String(e)); return json(502, { ok: false, code: "mail" }); }
+  if (r.status === 202 || r.ok) { console.log("mail: sent", intent); return json(200, { ok: true }); }
+  let detail = {}; try { detail = await r.json(); } catch (e) {}
+  if (r.status === 401) graphToken = null;
+  // 403 ErrorAccessDenied = Exchange has not (yet) allowed the app to send as MAIL_FROM; changes take up to 2 hours
+  console.log("mail: rejected", intent, r.status, (detail.error && detail.error.code) || "");
+  return json(502, { ok: false, code: "mail" });
+}
+
 function cookieValue(request, name) {
   const m = (request.headers.get("Cookie") || "").match("(?:^|; )" + name + "=([^;]*)");
   try { return m ? decodeURIComponent(m[1]) : ""; } catch (e) { return ""; }
@@ -173,12 +227,17 @@ async function handleForm(request, env, url, intent) {
   const { errors, cleaned } = validate(intent, fields);
   if (errors.length) return json(400, { ok: false, code: "validation", errors });
 
-  const guid = env[SCHEMA.intents[intent].hubspotVar];
-  if (!guid || !env.HS_PORTAL) { console.log("hubspot: form not configured", intent); return json(503, { ok: false, code: "not_configured" }); }
   const page = body.page && typeof body.page === "object" ? body.page : {};
   const pageUri = typeof page.uri === "string" && page.uri.startsWith(origin + "/") ? page.uri.split("#")[0].slice(0, 500) : origin + "/";
+  const spec = SCHEMA.intents[intent];
+  if (spec.delivery === "email") {
+    const when = new Date().toISOString().replace("T", " ").slice(0, 16);
+    return deliverEmail(env, intent, spec, cleaned, { pageUri, when, consentText: env.CONSENT_TEXT || "", consentVersion: env.CONSENT_TEXT_VERSION || "" }, production);
+  }
+  const guid = env[spec.hubspotVar];
+  if (!guid || !env.HS_PORTAL) { console.log("hubspot: form not configured", intent); return json(503, { ok: false, code: "not_configured" }); }
   const pageName = (production ? "" : TEST_PREFIX) + clean(page.title || "").slice(0, 200);
-  const hsFields = hubspotFields(SCHEMA.intents[intent], cleaned).map(([name, value]) => ({ objectTypeId: "0-1", name, value }));
+  const hsFields = Object.entries(cleaned).map(([name, value]) => ({ objectTypeId: "0-1", name, value }));
   const payload = { submittedAt: Date.now(), fields: hsFields, context: { pageUri, pageName } };
   const hutk = production ? cookieValue(request, "hubspotutk") : "";
   if (hutk && /^[0-9a-f]{32}$/.test(hutk)) payload.context.hutk = hutk;
@@ -216,7 +275,7 @@ export default {
         const res = await handleForm(request, env, url, m[1]);
         // on staging and version previews only: which guards this deployment actually has
         if (!hostList(env).includes(url.hostname)) {
-          res.headers.set("X-Adeahub-Guards", "ratelimit=" + (env.RL_INTENT && env.RL_GLOBAL ? "on" : "off") + "; turnstile=" + (env.TURNSTILE_SECRET ? "on" : "off") + "; consent-forward=" + (env.CONSENT_FORWARD || "off"));
+          res.headers.set("X-Adeahub-Guards", "ratelimit=" + (env.RL_INTENT && env.RL_GLOBAL ? "on" : "off") + "; turnstile=" + (env.TURNSTILE_SECRET ? "on" : "off") + "; consent-forward=" + (env.CONSENT_FORWARD || "off") + "; careers-mail=" + (mailConfigured(env, SCHEMA.intents.careers) ? "on" : "off"));
         }
         return res;
       }
