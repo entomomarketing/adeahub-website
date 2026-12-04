@@ -35,7 +35,59 @@ approval are in [SEO-AEO-content-review.md](SEO-AEO-content-review.md); nothing 
 - **Service** on each product page; **FAQPage** where a page has an FAQ block (Contact today).
 - **BlogPosting / NewsArticle** on articles (headline, dates, image, word count, publisher); **ItemList** of the
   articles on Blog and Newsroom.
-- Open Graph and X cards on every page; articles use `og:type=article` with publish and modified times.
+- Open Graph and X cards on every page (with image alt text); articles use `og:type=article` with publish and
+  modified times.
+
+Entity links (added 2026-12-04), so search and answer engines see how the pages and products relate:
+- The **Organization** lists its six products (`hasOfferCatalog`), on every page.
+- A product page's WebPage is `about` its product, and the product's **Service** names the other products the page
+  links to (`isRelatedTo`), e.g. AH Care → AH Connect.
+- **Platform** presents its four products as an `ItemList`.
+- **Articles** name their topics (`about`, with the matching Wikipedia entry, or the organisations in the press
+  release) and the products they link to (`mentions`).
+- Every page carries its keywords (`keywords`, from the keyword map below).
+`isRelatedTo`, `mentions` and the link check below are derived from the links in each page's content, so they follow
+the copy without upkeep.
+
+### Internal linking (2026-12-04)
+Search engines read links between pages, and the words linked, as the map of what each page is about; answer engines
+follow the same links. Google: every page should be reachable from at least one other page, with link text that says
+what the target is. Menus and footer link everything already; what matters is links **in the content**.
+
+Rules used on this site:
+- Links go on words **already in the approved copy** (no new text): a product named in a sentence links to that
+  product, a topic links to the article about it. Link text names the target ("AH Care", "patient portals",
+  "HIMSS EMRAM pathway"), never "click here".
+- One link per target per section is enough; first mention.
+- Hub and spokes: Platform's product cards link to each product (the whole card is clickable); products link to the
+  products they work with; articles link to the product they discuss and to each other; About and the homepage link
+  the press release and the products.
+- Style: `.text-link` in `base.css` (text keeps its colour, brand-blue underline; `.on-blue` on blue sections);
+  `.card-link` makes a card title cover the card. Links inside `.prose-article` need no class.
+
+Links in page content, before → after this round: Platform 1 → 8 pages, AH Outbreak Management 0 → 4, AH Care
+1 → 11, AH Engage 1 → 7, AH Insights 2 → 6, AH Connect 6 → 11 (counting linking pages). The build warns about any
+indexable page that no other page links to from its content (`"linkCheck": false` in `src/site.json` exempts one;
+Careers, which only the footer links to until copy for it is approved).
+
+### Keyword map (2026-12-04)
+Each page has one primary keyword (the search it should win) and two secondaries in `src/site.json` (`keywords`).
+Two pages never share a primary keyword, so they don't compete with each other. Placement rule, as on entomo PX:
+the primary keyword appears in the title or description (the build warns otherwise), and ideally in the h1, the
+first paragraph and the link text of links pointing to the page.
+
+`python3 tools/build.py --check --keywords` reports where each keyword appears (title, description, h1, text).
+Where a primary keyword is missing from the visible text, adding it is a copy change; those pages are listed in
+[SEO-AEO-content-review.md](SEO-AEO-content-review.md) (D1).
+
+There is no `<meta name="keywords">` tag, on purpose: Google ignores it, Bing has said it treats it as a possible
+spam signal rather than a ranking signal, and the entomo PX site does not use one either. The keywords are applied
+where they count: titles, descriptions, headings, link text and structured data.
+
+### Images
+Checked 2026-12-04: every `<img>` has alt text (organisation names on logos and hospital photos, names on team
+photos, `alt=""` on decorative duplicates), width and height, lazy loading below the first screen; file names are
+lowercase, hyphenated and descriptive (flags use ISO country codes); no image is over 150 KB. Nothing to change.
 
 ### Speed (Core Web Vitals)
 Measured 2026-12-01 in Chrome at 1440 and 390 px: no layout shift on any page, the largest element paints in under

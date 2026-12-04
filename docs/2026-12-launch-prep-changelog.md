@@ -143,3 +143,22 @@ Report and launch runbook: [SECURITY-AND-TRACKING.md](SECURITY-AND-TRACKING.md).
 - CSP (report-only): HubSpot tracking, banner and collected-forms hosts allowed.
 - `tools/test_forms.py`: re-runnable form validation tests with a built-in HubSpot stand-in (31 checks).
 
+## 10. Internal linking, keyword map and entity links (2026-12-04)
+
+Same on-page treatment as the entomo PX site. Technical only; no approved copy changed. Details:
+[SEO-AEO.md](SEO-AEO.md) (Internal linking, Keyword map, Images); copy items for management:
+[SEO-AEO-content-review.md](SEO-AEO-content-review.md) section D.
+
+- About 60 links placed on words already in the copy, on 16 pages: Platform's product cards link to each product
+  (whole card clickable); products link to the products and articles they mention; the homepage and About link the
+  products, AH Outbreak Management and the press release; the four blog posts link the products they discuss and
+  each other; the Newsroom boilerplate, press release and Careers link the products. New styles `.text-link` and
+  `.card-link` in `base.css`. Every page except Careers is now linked from another page's content.
+- Structured data: the organisation lists its six products; product pages are about their product and name the
+  related products; Platform lists its four products; articles name their topics and the products they mention;
+  every page carries its keywords. `twitter:image:alt` added.
+- `src/site.json`: a keyword map (primary + two secondaries per page), article topics, Platform's product list.
+- `tools/build.py`: warns when a page's primary keyword is in neither title nor description, and when no other page
+  links to a page from its content; `--keywords` prints where each keyword appears.
+- Checked, nothing to change: titles (all ≤ 60 characters) and descriptions (120–160), alt text, image sizes and
+  dimensions, file names, article dates in `<time>`.

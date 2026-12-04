@@ -120,5 +120,18 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; }
 .prose-article li::marker { color: var(--ink); font-weight: 600; }
 .prose-article a { color: var(--ink); text-decoration: underline; text-decoration-color: rgba(24,107,220,.35); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: text-decoration-color .2s; }
 .prose-article a:hover { text-decoration-color: currentColor; }
+
+/* Links between pages placed on words already in the copy (internal linking). The text keeps its colour; a
+   brand-blue underline marks the link. .on-blue for white text on the blue sections. .card-link makes a card's
+   title link cover the whole card (the card needs position: relative). */
+.text-link { position: relative; z-index: 2; color: inherit; text-decoration: underline; text-decoration-color: rgba(82,152,248,.7); text-decoration-thickness: 1.5px; text-underline-offset: 3px; transition: color .2s, text-decoration-color .2s; }
+.text-link:hover { color: var(--ink); text-decoration-color: currentColor; }
+.text-link.on-blue { text-decoration-color: rgba(255,255,255,.6); }
+.text-link.on-blue:hover { color: #fff; text-decoration-color: #fff; }
+.card-link { color: inherit; text-decoration: none; }
+.card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 32px; }
+.card-link:focus-visible { outline: none; }
+.card-link:focus-visible::after { outline: 2px solid var(--ink); outline-offset: 3px; }
+.group:hover .card-link, .card-link:focus-visible { text-decoration: underline; text-decoration-color: rgba(82,152,248,.7); text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .prose-article .lede { font-size: 1.25rem; line-height: 1.7; color: #1F2937; }
 @media (max-width: 639px) { .prose-article { font-size: 1.0625rem; line-height: 1.75; } .prose-article .lede { font-size: 1.1875rem; } }

@@ -146,6 +146,23 @@ ALL_PAGES = []   # set in main(); lets a listing page (Blog, Newsroom) describe 
 # ───────────────────────── head / JSON-LD ─────────────────────────
 def abs_url(site, path): return site["url"].rstrip("/") + "/" + path
 
+def linked_pages(page, s):
+    """site.json pages this page links to from its own content (<main>, so not the menus or footer), in order."""
+    m = re.search(r"<main\b.*?</main>", s, re.S)
+    if not m or page.get("root_relative"): return []
+    by_path = {pg["path"]: pg for pg in ALL_PAGES if not pg.get("root_relative")}
+    out = []
+    for href in re.findall(r'<a\b[^>]*?\bhref="([^"]*)"', m.group(0)):
+        href = href.split("#")[0].split("?")[0]
+        if not href or re.match(r"^(https?:|mailto:|tel:|javascript:)", href): continue
+        t = posixpath.normpath(posixpath.join("/" + page["path"], href)).strip("/")
+        pg = by_path.get(t + "/" if t not in ("", ".") else "")
+        if pg is not None and pg is not page and pg not in out: out.append(pg)
+    return out
+
+def service_ref(site, pg):
+    return {"@type": "Service", "@id": abs_url(site, pg["path"] + "#service"), "name": pg["service"]["name"], "url": abs_url(site, pg["path"])}
+
 def org_node(site):
     o = {"@type": "Organization", "@id": abs_url(site, "#organization"), "name": site["name"], "url": abs_url(site, ""),
          "logo": {"@type": "ImageObject", "@id": abs_url(site, "#logo"), "url": abs_url(site, site["logo"]), "width": 511, "height": 146, "caption": site["name"]},
@@ -155,6 +172,10 @@ def org_node(site):
                                     **({"url": site["parentOrganizationUrl"]} if site.get("parentOrganizationUrl") else {})),
          "contactPoint": [dict({"@type": "ContactPoint", "availableLanguage": "English"}, **c) for c in site["contactPoints"]]}
     if site.get("address"): o["address"] = dict({"@type": "PostalAddress"}, **site["address"])
+    services = [pg for pg in ALL_PAGES if "service" in pg]
+    if services:   # the products, so every page names them as the organisation's offering
+        o["hasOfferCatalog"] = {"@type": "OfferCatalog", "name": f"{site['name']} products", "itemListElement": [
+            {"@type": "Offer", "itemOffered": service_ref(site, pg)} for pg in services]}
     return o
 
 def text_of(fragment):
@@ -185,6 +206,8 @@ def jsonld(site, page, s):
                "isPartOf": {"@id": abs_url(site, "#website")}, "about": {"@id": abs_url(site, "#organization")},
                "inLanguage": site["language"], "primaryImageOfPage": {"@type": "ImageObject", "url": abs_url(site, f"assets/images/social/{page['key']}.jpg"), "width": 1200, "height": 630}}
     if not page.get("noindex"): webpage["dateModified"] = content_lastmod(page["file"])
+    if page.get("keywords"): webpage["keywords"] = ", ".join(page["keywords"])
+    links = linked_pages(page, s)
     if "article" in page:   # an article's representative image is its own photo, not the title card
         webpage["primaryImageOfPage"] = {"@type": "ImageObject", "url": abs_url(site, page["article"]["image"])}
     graph = [org_node(site),
@@ -204,7 +227,14 @@ def jsonld(site, page, s):
         node = {"@type": "Service", "@id": url + "#service", "name": sv["name"], "serviceType": sv["serviceType"], "category": sv["category"],
                 "description": page["description"], "url": url, "provider": {"@id": abs_url(site, "#organization")},
                 "brand": {"@type": "Brand", "name": site["name"]}, "areaServed": site["areaServed"]}
-        graph.append(node); webpage["mainEntity"] = {"@id": url + "#service"}
+        related = [service_ref(site, pg) for pg in links if "service" in pg]   # products this page links to
+        if related: node["isRelatedTo"] = related
+        graph.append(node); webpage["mainEntity"] = {"@id": url + "#service"}; webpage["about"] = {"@id": url + "#service"}
+    if page.get("itemList"):   # Platform: the products it presents
+        il = page["itemList"]; items = [next(pg for pg in ALL_PAGES if pg["key"] == k) for k in il["pages"]]
+        graph.append({"@type": "ItemList", "@id": url + "#products", "name": il["name"], "numberOfItems": len(items),
+                      "itemListElement": [{"@type": "ListItem", "position": i, "item": service_ref(site, pg)} for i, pg in enumerate(items, 1)]})
+        webpage["mainEntity"] = {"@id": url + "#products"}
     kids = sorted([pg for pg in ALL_PAGES if "article" in pg and pg.get("parent", {}).get("path") == page["path"]],
                   key=lambda k: k["article"]["published"], reverse=True)
     if kids:   # Blog / Newsroom: the articles they list
@@ -223,6 +253,11 @@ def jsonld(site, page, s):
                 "publisher": {"@id": abs_url(site, "#organization")}, "isPartOf": {"@id": url + "#webpage"}}
         words = len(text_of(" ".join(re.findall(r'<div class="prose-article[^"]*"[^>]*>(.*?)</div>\s*<!-- /prose -->', s, re.S))).split())
         if words: node["wordCount"] = words
+        if page.get("keywords"): node["keywords"] = ", ".join(page["keywords"])
+        if ar.get("about"):   # topics (Wikipedia entries) or organisations the article is about
+            node["about"] = [dict({"@type": a.get("type", "Thing")}, **{k: v for k, v in a.items() if k != "type"}) for a in ar["about"]]
+        mentioned = [service_ref(site, pg) for pg in links if "service" in pg]
+        if mentioned: node["mentions"] = mentioned
         graph.append(node); webpage["mainEntity"] = {"@id": url + "#article"}
     if page.get("faq"):
         qa = faq_nodes(s)
@@ -291,6 +326,7 @@ def head_html(site, page, p, s, js_v, base_v):
           f'<meta name="twitter:title" content="{title}">',
           f'<meta name="twitter:description" content="{desc}">',
           f'<meta name="twitter:image" content="{og_img}">',
+          f'<meta name="twitter:image:alt" content="{title}">',
           f'<link rel="stylesheet" href="{p}assets/css/base.css?v={base_v}">',
           f'<script src="{p}assets/js/site.js?v={js_v}" defer></script>']
     if "data-form=" in s:   # pages with a form load the form script (assets/js/forms.js, see docs/FORMS-AND-SECURITY.md)
@@ -518,7 +554,9 @@ def check_page(rel, s):
         except Exception as e: err(f"{rel}: invalid JSON-LD ({e})")
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--check", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--check", action="store_true")
+    ap.add_argument("--keywords", action="store_true", help="report where each page's keywords appear (title, description, h1, text)")
+    a = ap.parse_args()
     cfg = json.load(open(os.path.join(ROOT, "src", "site.json")))
     site, pages = cfg["site"], list(cfg["pages"])
     pages.append(ensure_404(site))
@@ -546,12 +584,31 @@ def main():
         site_files(site, pages)
 
     schema = json.load(open(os.path.join(ROOT, "src", "forms.json")))
+    inbound = {pg["key"]: set() for pg in pages}
     for pg in pages:
         s = read(os.path.join(PUB, pg["file"]))
         check_page(pg["file"], s)
         check_forms(pg["file"], s, schema)
         if not os.path.exists(os.path.join(PUB, "assets", "images", "social", pg["key"] + ".jpg")):
             warn(f"{pg['file']}: no social card (run python3 tools/social_cards.py)")
+        for t in linked_pages(pg, s): inbound[t["key"]].add(pg["key"])
+        kws = pg.get("keywords")
+        if kws:   # keyword map (docs/SEO-AEO.md): the primary keyword belongs in the title or the description
+            if kws[0].lower() not in (pg["title"] + " " + pg["description"]).lower():
+                warn(f"{pg['file']}: primary keyword '{kws[0]}' is in neither the title nor the description")
+            if a.keywords:   # where each keyword appears; gaps in the visible text are copy decisions, not build errors
+                main_html = (re.search(r"<main\b.*?</main>", s, re.S) or re.search(r".*", s, re.S)).group(0)
+                h1 = text_of((re.search(r"<h1\b[^>]*>(.*?)</h1>", s, re.S) or re.search(r"()", s)).group(1)).lower()
+                body = text_of(re.sub(r"<(script|style)\b.*?</\1>", " ", main_html, flags=re.S)).lower()
+                print(f"{pg['file']}")
+                for i, k in enumerate(kws):
+                    where = [n for n, t in (("title", pg["title"]), ("description", pg["description"]), ("h1", h1), ("text", body)) if k.lower() in t.lower()]
+                    print(f"  {'primary  ' if i == 0 else 'secondary'} {k!r:45} {', '.join(where) or 'NOWHERE'}")
+        elif not pg.get("noindex"):
+            warn(f"{pg['file']}: no keywords in src/site.json")
+    for pg in pages:   # internal linking: every page should be linked from the content of at least one other page
+        if pg["path"] and not pg.get("noindex") and pg.get("linkCheck", True) and not inbound[pg["key"]]:
+            warn(f"{pg['file']}: no other page links to it from its content, only from the menus and footer")
     for intent, spec in schema["intents"].items():
         if 'data-form="' + intent + '"' not in read(os.path.join(PUB, spec["page"])): err(f"src/forms.json: intent {intent} has no form on {spec['page']}")
     check_headers()

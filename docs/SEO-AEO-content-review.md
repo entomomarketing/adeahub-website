@@ -86,4 +86,40 @@ Each item: what, where, why, and effort. Ticks are for your decisions.
   reviews), Wikidata entry for adeahub.
 - [ ] C3. Press coverage and partner pages that mention adeahub by name and link to adeahub.co.
 
+## D. Internal linking and keywords (added 2026-12-04, needs copy approval)
+
+The technical part is done on staging: about 60 links placed on words already in the copy, entity links in the
+structured data, and a keyword map per page (see [SEO-AEO.md](SEO-AEO.md)). What remains needs new or changed words.
+
+- [ ] **D1. Put each page's main search phrase in its visible text.** These pages use their main phrase only in the
+  browser title, never in the heading or text a visitor (or answer engine) reads. A short phrase in the first
+  paragraph under the h1 would close the gap; this goes with A5.
+
+  | Page | Main search phrase | Today it appears in |
+  |---|---|---|
+  | AH Engage | patient engagement software | title, description |
+  | AH Connect | FHIR interoperability platform | title only |
+  | AH Insights | healthcare analytics platform | title only |
+  | AH Outbreak Management | outbreak response platform | title only |
+  | Customers | healthcare case studies | title only |
+  | Blog | digital health blog (the page never says "blog") | title only |
+  | Newsroom | press releases (the page never says "press release") | title, description |
+  | Homepage | digital health platform | title and text, not the h1 |
+
+- [ ] **D2. Visible breadcrumbs on product and company pages** (Home › AH Care), as on the articles and on entomo PX.
+  Search engines already get them as structured data; showing them adds one small line above each hero. Design change.
+- [ ] **D3. A "Works with" strip at the foot of each product page** linking the two or three products it connects to,
+  using the one-line descriptions already in the Products menu. New section.
+- [ ] **D4. One line on About that links Careers.** Today only the footer links Careers. For example, under the team
+  section: "Want to work with us? See careers at adeahub." Careers is on staging only, so this waits for that release.
+- [ ] **D5. Product pages linking to the related article.** AH Care, AH Engage and AH Connect now link to their
+  article. AH Insights could link "Hospitals may not be ready for AI" from its adea AI section, but no existing words
+  fit; it needs one short sentence.
+
+Copy errors found during the audit, not changed (approved copy; CLAUDE.md asks for the correct version):
+- [ ] **D6.** Customers: "AH Care & Healthplug" and "AH Care and Healthplug Mobility". Healthplug is an old product
+  name (now AH Engage?). Please confirm the current name.
+- [ ] **D7.** Customers: "AH Care 12.x deployment…": a version number, which the site otherwise avoids.
+- [ ] **D8.** Homepage WorkWise card: "Powered by Entomo PX". The brand is written lowercase: "entomo PX".
+
 When an item is approved, tell me which, and I will draft the exact copy for sign-off before anything goes on staging.

@@ -64,6 +64,7 @@ It rewrites only the marked regions of each page and is idempotent:
 - writes sitemap.xml (lastmod = last commit that changed the page's own content, ignoring generated regions), feed.xml (RSS of articles), robots.txt, llms.txt, site.webmanifest, 404.html (first run)
 - JSON-LD per page: Organization, WebSite, WebPage (`dateModified`), BreadcrumbList, Service (products), FAQPage (FAQ blocks), Person (About), BlogPosting/NewsArticle (articles), ItemList (Blog, Newsroom). SEO/AEO setup and launch steps: `docs/SEO-AEO.md`; content ideas awaiting approval: `docs/SEO-AEO-content-review.md`
 - checks: one `<h1>` per page, every local link/asset exists, every `<img>` has `alt`, JSON-LD parses, no CDN leftovers, title ≤ 60 chars, description 120–160 chars, social card present
+- keyword map: `keywords` per page in `src/site.json` (primary first; the build warns if it is in neither title nor description). `python3 tools/build.py --check --keywords` shows where each keyword appears. No `<meta name="keywords">` (Google ignores it). See `docs/SEO-AEO.md`
 
 **Never hand-edit generated regions, `site.css`, sitemap/robots/llms.txt.** Change `src/`, `tools/chrome.py` or `tailwind.config.js` and rebuild.
 After changing a page `<h1>`, run `python3 tools/social_cards.py` too.
@@ -146,6 +147,7 @@ Each page: managed head → page `<style>`s → `site.css` → (moved body style
 - Product mock-ups (Care/Engage/Insights heroes, Insights AI chat, Care/WorkWise desktop frames) are pictures: wrapper `role="img"` + `aria-label` + `data-nosnippet` (keeps their fictional UI text out of search snippets and AI answers), inner `aria-hidden="true" inert`, fake controls `tabindex="-1"`. Keep that when editing them. Vision-section and Outbreak phone mock-ups stay HTML/CSS (live's screenshots of them are a downgrade).
 - Homepage hero photo is a `<picture>` (AVIF/WebP, 720w/1406w, desktop only, preloaded with `fetchpriority="high"` via `src/site.json`).
 - Headings: one `<h1>`, no skipped levels. Hyphenated words in `<h1>`s are wrapped in `whitespace-nowrap` (headings use `text-wrap: balance`).
+- Internal links: link words already in the copy to the page they name (`<a class="text-link">`, plus `on-blue` on blue sections; plain `<a>` inside `.prose-article`; `.card-link` on a card title makes the whole card clickable, card needs `relative`). Link text names the target. The build warns about any page no other page links to from its content, and derives the structured-data `isRelatedTo`/`mentions` from these links, so keep them when editing copy.
 
 ## Images
 
