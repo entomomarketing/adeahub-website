@@ -4,8 +4,11 @@
    POST /api/forms/<intent>  checks the origin, size and rate, drops honeypot hits, verifies Cloudflare Turnstile,
                              validates and cleans every field against src/forms.json, then delivers the submission:
                              to HubSpot's Forms API (portal HS_PORTAL, one HubSpot form per intent), or, for an intent
-                             with "delivery": "email" (careers), as an email sent through Microsoft Graph from MAIL_FROM
-                             to the intent's recipient (deliverEmail). An emailed intent never reaches HubSpot.
+                             with "delivery": "email" (careers), by deliverApplication: saved in the D1 database
+                             CAREERS_DB (CV file in the KV namespace CAREERS_FILES) and emailed through Microsoft Graph
+                             from MAIL_FROM to the intent's recipient, CV attached. It never reaches HubSpot.
+                             Forms with a file field (careers) may be sent as multipart/form-data: a "payload" part
+                             holding the usual JSON body, plus one part per file.
    POST /api/csp-report      receives Content-Security-Policy reports and logs them (Workers Logs).
 
    Settings (wrangler.jsonc vars; secrets in the dashboard or with `wrangler versions secret put`):
@@ -16,7 +19,11 @@
      MS_CLIENT_SECRET  secret: that app's client secret.
      MAIL_FROM         the mailbox emails are sent from (marketing@adeahub.co).
      CAREERS_MAIL_TO   where job applications are sent (careers@adeahub.co).
-                       Any of these empty = the careers form answers 503 "not_configured".
+                       Any of these empty = applications are not emailed (they are still saved).
+     CAREERS_DB, CAREERS_FILES  bindings (wrangler.jsonc): the D1 database adeahub-careers and the KV namespace
+                       adeahub-careers-files, read by the applications page (src/careers-admin.js). Without them
+                       applications are only emailed; with neither, the careers form answers 503 "not_configured".
+     CAREERS_ADMIN_URL the applications page; each email links to the saved application there.
      PRODUCTION_HOSTS  hosts whose submissions are real; anywhere else (staging, version previews) they reach
                        HubSpot marked "[TEST: staging]" and without the visitor cookie.
      CONSENT_FORWARD   "hubspot" once the consent properties exist on the HubSpot forms (docs/FORMS-AND-SECURITY.md);
@@ -25,6 +32,7 @@
                        that subscription opted in (legalConsentOptions), empty = no subscription status is sent.
    Modelled on the entomo website's Worker (same account, separate Worker); see docs/FORMS-AND-SECURITY.md. */
 import SCHEMA from "./forms.json";
+import { FILE_TYPES, crc32, fileKind, safeFileName, sizeText, base64 } from "./files.js";
 
 const MAX_BODY = 16 * 1024;
 const HUBSPOT = "https://api-na2.hsforms.com/submissions/v3/integration/submit/";
@@ -159,41 +167,92 @@ async function graphAccessToken(env) {
 }
 // Plain text, one labelled line per answer, then the free text and how it was sent. Plain text keeps anything the
 // applicant typed from being rendered as HTML in the recipient's mail client.
-function emailText(spec, cleaned, meta) {
+function emailText(spec, cleaned, files, meta) {
   const m = spec.email, out = [m.title, ""];
   for (const [label, name] of m.lines) if (cleaned[name]) out.push(label + ": " + cleaned[name]);
+  for (const f of files) out.push(spec.files[f.field].label + ": " + f.name + " (" + sizeText(f.size) + "), attached");
   if (cleaned[m.body[1]]) out.push("", m.body[0] + ":", cleaned[m.body[1]]);
   out.push("", "--", "Sent from " + meta.pageUri + " on " + meta.when + " UTC.");
   if (spec.consent) out.push("The applicant ticked the consent box: \"" + meta.consentText + "\" (version " + meta.consentVersion + ").");
+  if (meta.id && /^https:\/\//.test(meta.adminUrl || "")) out.push("Saved with the other applications: " + meta.adminUrl.replace(/\/+$/, "") + "/a/" + meta.id);
   out.push("Reply to this email to answer the applicant. The links above were typed by the applicant: check them before opening.");
   return out.join("\n");
 }
-async function deliverEmail(env, intent, spec, cleaned, meta, production) {
-  if (!mailConfigured(env, spec)) { console.log("mail: not configured", intent); return json(503, { ok: false, code: "not_configured" }); }
+// true = Graph accepted the email, false = it did not (logged)
+async function sendApplicationEmail(env, intent, spec, cleaned, files, meta, production) {
   let token = "";
   try { token = await graphAccessToken(env); } catch (e) { console.log("mail: sign-in unreachable", String(e)); }
-  if (!token) return json(502, { ok: false, code: "mail" });
+  if (!token) return false;
   const name = [cleaned.firstname, cleaned.lastname].filter(Boolean).join(" ");
   const subject = (production ? "" : TEST_PREFIX) + spec.email.subject + ": " + name + (cleaned.job_area ? " (" + cleaned.job_area + ")" : "");
   const message = {
     subject: subject.slice(0, 250),
-    body: { contentType: "Text", content: emailText(spec, cleaned, meta) },
+    body: { contentType: "Text", content: emailText(spec, cleaned, files, meta) },
     toRecipients: [{ emailAddress: { address: env[spec.email.toVar] } }],
     replyTo: [{ emailAddress: { address: cleaned.email, name } }]
   };
+  // files are at most 3,000,000 bytes (src/forms.json), so the request stays under Graph's 4 MB limit for sendMail
+  if (files.length) message.attachments = files.map(f => ({ "@odata.type": "#microsoft.graph.fileAttachment", name: f.name, contentType: f.type, contentBytes: base64(f.bytes) }));
   let r;
-  try {   // no copy in MAIL_FROM's Sent Items: the application lives in the recipient's mailbox only
+  try {   // no copy in MAIL_FROM's Sent Items: the application lives in the recipient's mailbox (and the database)
     r = await fetch((env.MS_GRAPH_URL || MS_GRAPH) + "/users/" + encodeURIComponent(env.MAIL_FROM) + "/sendMail", {
       method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({ message, saveToSentItems: false }), signal: AbortSignal.timeout(10000)
+      body: JSON.stringify({ message, saveToSentItems: false }), signal: AbortSignal.timeout(15000)
     });
-  } catch (e) { console.log("mail: graph unreachable", String(e)); return json(502, { ok: false, code: "mail" }); }
-  if (r.status === 202 || r.ok) { console.log("mail: sent", intent); return json(200, { ok: true }); }
+  } catch (e) { console.log("mail: graph unreachable", String(e)); return false; }
+  if (r.status === 202 || r.ok) { console.log("mail: sent", intent); return true; }
   let detail = {}; try { detail = await r.json(); } catch (e) {}
   if (r.status === 401) graphToken = null;
   // 403 ErrorAccessDenied = Exchange has not (yet) allowed the app to send as MAIL_FROM; changes take up to 2 hours
   console.log("mail: rejected", intent, r.status, (detail.error && detail.error.code) || "");
-  return json(502, { ok: false, code: "mail" });
+  return false;
+}
+
+// ---- saving applications (careers): one row in D1, the CV file in KV under cv/<id>. Read by src/careers-admin.js.
+function storeConfigured(env, spec) { return !!(spec.store && env.CAREERS_DB && env.CAREERS_FILES); }
+async function storeApplication(env, id, cleaned, files, meta, production) {
+  const cv = files[0] || null;   // the form has one file field
+  try {
+    if (cv) await env.CAREERS_FILES.put("cv/" + id, cv.bytes, { metadata: { name: cv.name, type: cv.type, size: cv.size } });
+    await env.CAREERS_DB.prepare(
+      "INSERT INTO applications (id, received_at, test, name, email, job_area, fields, cv_name, cv_type, cv_size, cv_crc32, page_uri, consent_text, consent_version, email_status) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')"
+    ).bind(id, meta.iso, production ? 0 : 1, [cleaned.firstname, cleaned.lastname].filter(Boolean).join(" "), cleaned.email || "",
+           cleaned.job_area || null, JSON.stringify(cleaned), cv ? cv.name : null, cv ? cv.type : null, cv ? cv.size : null,
+           cv ? cv.crc : null, meta.pageUri, meta.consentText || null, meta.consentVersion || null).run();
+    console.log("careers: saved", id, cv ? "with " + cv.type : "without a file");
+    return true;
+  } catch (e) {
+    console.log("careers: save failed", String(e));
+    if (cv) { try { await env.CAREERS_FILES.delete("cv/" + id); } catch (x) {} }
+    return false;
+  }
+}
+// Saved first, so an application is never lost to a mail failure; then emailed. The applicant sees success when
+// either worked. The applications page shows whether the email went (email_status).
+async function deliverApplication(env, intent, spec, cleaned, files, meta, production) {
+  const storeOn = storeConfigured(env, spec), mailOn = mailConfigured(env, spec);
+  if (!storeOn && !mailOn) { console.log("careers: neither saving nor mail is configured"); return json(503, { ok: false, code: "not_configured" }); }
+  const id = crypto.randomUUID();
+  const stored = storeOn ? await storeApplication(env, id, cleaned, files, meta, production) : false;
+  const mailed = mailOn ? await sendApplicationEmail(env, intent, spec, cleaned, files, Object.assign({ id: stored ? id : "", adminUrl: env.CAREERS_ADMIN_URL }, meta), production) : null;
+  if (stored) {
+    try { await env.CAREERS_DB.prepare("UPDATE applications SET email_status = ? WHERE id = ?").bind(mailed === null ? "off" : mailed ? "sent" : "failed", id).run(); }
+    catch (e) { console.log("careers: status update failed", String(e)); }
+  }
+  if (stored || mailed) return json(200, { ok: true });
+  return json(502, { ok: false, code: mailOn ? "mail" : "store" });
+}
+// a file part of a multipart post, checked against its rule in src/forms.json ("files")
+async function checkFile(rule, file) {
+  if (!file || typeof file === "string" || typeof file.arrayBuffer !== "function") return { error: "is not a file" };
+  if (!file.size) return { error: "is empty" };
+  if (file.size > rule.maxBytes) return { error: "must be " + sizeText(rule.maxBytes) + " or smaller" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const t = fileKind(bytes, rule.types);
+  if (!t) return { error: "must be a " + rule.types.map(k => FILE_TYPES[k].label).join(" or ") + " file" };
+  if (t.error) return { error: t.error };
+  return { bytes, type: FILE_TYPES[t.kind].mime, name: safeFileName(file.name, FILE_TYPES[t.kind].ext, "CV"), size: bytes.length, crc: crc32(bytes) };
 }
 
 function cookieValue(request, name) {
@@ -210,29 +269,55 @@ async function handleForm(request, env, url, intent) {
   const origin = request.headers.get("Origin"), sfs = request.headers.get("Sec-Fetch-Site");
   const origins = [url.origin, ...hostList(env).map(h => "https://" + h)];
   if (!origins.includes(origin) || (sfs && sfs !== "same-origin")) return json(403, { ok: false, code: "origin" });
-  if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json")) return json(415, { ok: false, code: "content_type" });
+  const spec = SCHEMA.intents[intent], fileRules = spec.files || {};
+  // JSON, or multipart/form-data for a form with a file field (a "payload" part with the JSON, one part per file)
+  const ctype = (request.headers.get("Content-Type") || "").toLowerCase();
+  const multipart = ctype.startsWith("multipart/form-data");
+  if (!ctype.startsWith("application/json") && !(multipart && Object.keys(fileRules).length)) return json(415, { ok: false, code: "content_type" });
+  const maxLen = multipart ? MAX_BODY + Object.values(fileRules).reduce((s, r) => s + r.maxBytes, 0) + 16 * 1024 : MAX_BODY;
   const len = Number(request.headers.get("Content-Length") || 0);
-  if (len > MAX_BODY) return json(413, { ok: false, code: "too_large" });
-  const text = await request.text();
-  if (text.length > MAX_BODY) return json(413, { ok: false, code: "too_large" });
-  let body; try { body = JSON.parse(text); } catch (e) { return json(400, { ok: false, code: "json" }); }
-  if (!body || typeof body !== "object") return json(400, { ok: false, code: "json" });
+  if (len > maxLen) return json(413, { ok: false, code: "too_large" });
+  if (multipart && !len) return json(411, { ok: false, code: "length_required" });
   const ip = request.headers.get("CF-Connecting-IP") || "";
   // soft guard: the counters are per Cloudflare machine; Turnstile (a fresh token per post) is the real one
   if (env.RL_GLOBAL && !(await env.RL_GLOBAL.limit({ key: "forms" })).success) return json(429, { ok: false, code: "rate_limited", retryAfter: 60 }, { "Retry-After": "60" });
   if (env.RL_INTENT && !(await env.RL_INTENT.limit({ key: intent + ":" + ip })).success) return json(429, { ok: false, code: "rate_limited", retryAfter: 60 }, { "Retry-After": "60" });
+  let text = "";
+  const uploads = {};
+  if (multipart) {
+    let form; try { form = await request.formData(); } catch (e) { return json(400, { ok: false, code: "multipart" }); }
+    for (const [key, value] of form.entries()) {
+      if (key === "payload") continue;
+      if (!fileRules[key] || typeof value === "string" || uploads[key]) return json(400, { ok: false, code: "validation", errors: [{ field: key, reason: "is not a file field on this form" }] });
+      uploads[key] = value;
+    }
+    text = form.get("payload");
+    if (typeof text !== "string") return json(400, { ok: false, code: "json" });
+  } else {
+    text = await request.text();
+  }
+  if (text.length > MAX_BODY) return json(413, { ok: false, code: "too_large" });
+  let body; try { body = JSON.parse(text); } catch (e) { return json(400, { ok: false, code: "json" }); }
+  if (!body || typeof body !== "object") return json(400, { ok: false, code: "json" });
   const fields = body.fields && typeof body.fields === "object" && !Array.isArray(body.fields) ? body.fields : {};
   if (fields[HONEYPOT]) { console.log("honeypot: dropped", intent); return json(200, { ok: true }); }
   if (!(await turnstileOk(env, body.turnstile, ip, url.hostname))) return json(403, { ok: false, code: "turnstile" });
   const { errors, cleaned } = validate(intent, fields);
   if (errors.length) return json(400, { ok: false, code: "validation", errors });
+  const files = [];
+  for (const [name, file] of Object.entries(uploads)) {
+    if (!file.size && !file.name) continue;   // an empty file input
+    const r = await checkFile(fileRules[name], file);
+    if (r.error) return json(400, { ok: false, code: "validation", errors: [{ field: name, reason: r.error }] });
+    files.push(Object.assign({ field: name }, r));
+  }
 
   const page = body.page && typeof body.page === "object" ? body.page : {};
   const pageUri = typeof page.uri === "string" && page.uri.startsWith(origin + "/") ? page.uri.split("#")[0].slice(0, 500) : origin + "/";
-  const spec = SCHEMA.intents[intent];
   if (spec.delivery === "email") {
-    const when = new Date().toISOString().replace("T", " ").slice(0, 16);
-    return deliverEmail(env, intent, spec, cleaned, { pageUri, when, consentText: env.CONSENT_TEXT || "", consentVersion: env.CONSENT_TEXT_VERSION || "" }, production);
+    const iso = new Date().toISOString();
+    return deliverApplication(env, intent, spec, cleaned, files,
+      { pageUri, iso, when: iso.replace("T", " ").slice(0, 16), consentText: env.CONSENT_TEXT || "", consentVersion: env.CONSENT_TEXT_VERSION || "" }, production);
   }
   const guid = env[spec.hubspotVar];
   if (!guid || !env.HS_PORTAL) { console.log("hubspot: form not configured", intent); return json(503, { ok: false, code: "not_configured" }); }
@@ -275,7 +360,7 @@ export default {
         const res = await handleForm(request, env, url, m[1]);
         // on staging and version previews only: which guards this deployment actually has
         if (!hostList(env).includes(url.hostname)) {
-          res.headers.set("X-Adeahub-Guards", "ratelimit=" + (env.RL_INTENT && env.RL_GLOBAL ? "on" : "off") + "; turnstile=" + (env.TURNSTILE_SECRET ? "on" : "off") + "; consent-forward=" + (env.CONSENT_FORWARD || "off") + "; careers-mail=" + (mailConfigured(env, SCHEMA.intents.careers) ? "on" : "off"));
+          res.headers.set("X-Adeahub-Guards", "ratelimit=" + (env.RL_INTENT && env.RL_GLOBAL ? "on" : "off") + "; turnstile=" + (env.TURNSTILE_SECRET ? "on" : "off") + "; consent-forward=" + (env.CONSENT_FORWARD || "off") + "; careers-mail=" + (mailConfigured(env, SCHEMA.intents.careers) ? "on" : "off") + "; careers-store=" + (storeConfigured(env, SCHEMA.intents.careers) ? "on" : "off"));
         }
         return res;
       }

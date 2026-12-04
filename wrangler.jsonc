@@ -55,8 +55,19 @@
     "MS_TENANT_ID": "",
     "MS_CLIENT_ID": "",
     "MAIL_FROM": "marketing@adeahub.co",
-    "CAREERS_MAIL_TO": "careers@adeahub.co"
+    "CAREERS_MAIL_TO": "careers@adeahub.co",
+    // the applications page (Worker "adeahub-careers-admin", wrangler.careers-admin.jsonc); each email links to it
+    "CAREERS_ADMIN_URL": "https://adeahub-careers-admin.misty-dawn-f588.workers.dev"
   },
+  // job applications are also saved (docs/JOB-APPLICATIONS.md): one row each in the D1 database, the CV file in KV.
+  // The applications page reads, exports and deletes them; it is the only other Worker with these bindings.
+  // Schema: migrations/careers (npx wrangler d1 migrations apply adeahub-careers --remote).
+  "d1_databases": [
+    { "binding": "CAREERS_DB", "database_name": "adeahub-careers", "database_id": "f71e752c-bdf5-4f19-b0e6-7de0ab99f1f4", "migrations_dir": "migrations/careers" }
+  ],
+  "kv_namespaces": [
+    { "binding": "CAREERS_FILES", "id": "975550e489d74fd4800551991a08f087" }
+  ],
   // TURNSTILE_SECRET and MS_CLIENT_SECRET are secrets (Workers & Pages > adeahub > Settings > Variables and Secrets),
   // never in a file.
   // Rate limits (counters per Cloudflare location; period 10 or 60). namespace_id is account-wide, so these must

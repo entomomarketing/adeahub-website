@@ -2,7 +2,9 @@
 
 **What it does.** When someone submits the job-application form on the adeahub website (`/careers/`), the website's
 Cloudflare Worker sends the application as an email **from marketing@adeahub.co to careers@adeahub.co**, with the
-applicant as Reply-To. It uses the Microsoft Graph API (`sendMail`). HubSpot is not involved.
+applicant as Reply-To and, if they attached one, their CV (PDF or Word .docx, at most 3 MB, checked by the website
+first). It uses the Microsoft Graph API (`sendMail`). HubSpot is not involved. The website also keeps a copy of each
+application on its own sign-in page for the hiring team (docs/JOB-APPLICATIONS.md); that needs nothing from IT.
 
 **What the website needs from Microsoft 365.** An app registration that is allowed to send mail **as
 marketing@adeahub.co and no other mailbox**. The limit is enforced by Exchange Online (RBAC for Applications), not by

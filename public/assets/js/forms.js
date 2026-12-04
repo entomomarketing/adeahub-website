@@ -8,7 +8,10 @@
    On success the form dispatches "form:success" (detail: { intent, fields }) for the page to show its thank-you
    state; a form with data-done="label" instead just relabels its button. Optional: data-fallback-email (the address
    error messages offer instead of hello@) and data-track-event (the dataLayer event on success instead of
-   "hs_form_success", which Tag Manager counts as a lead). See docs/FORMS-AND-SECURITY.md. */
+   "hs_form_success", which Tag Manager counts as a lead). See docs/FORMS-AND-SECURITY.md.
+   File fields (careers CV): <input type="file" accept=".pdf,.docx,..." data-max-bytes="..."> inside a .form-file wrapper
+   (which shows the picked file's name in .form-file-name, with a .form-file-clear button). The type and size are
+   checked here first; a form with a file picked is sent as multipart/form-data (the JSON as a "payload" part). */
 (function () {
   "use strict";
   var API_PATH = "/api/forms/";
@@ -41,7 +44,7 @@
     Array.prototype.forEach.call(form.elements, function (el) {
       if (!el.name || el.disabled || !form.formNames[el.name]) return;
       if (el.closest && el.closest(".form-turnstile")) return;
-      if (el.type === "submit" || el.type === "button" || el.type === "reset") return;
+      if (el.type === "submit" || el.type === "button" || el.type === "reset" || el.type === "file") return;
       if (el.type === "checkbox" || el.type === "radio") { if (el.checked) add(el.name, el.value); return; }
       if (el.tagName === "SELECT") {
         var o = el.options[el.selectedIndex];
@@ -52,6 +55,41 @@
     });
     if (!(HONEYPOT in out)) out[HONEYPOT] = "";
     return out;
+  }
+
+  // ---- file fields: checked before sending, with the limits the Worker applies again (by content, not by name)
+  function fileInputs(form) {
+    return Array.prototype.filter.call(form.elements, function (el) { return el.type === "file" && el.name && form.formNames[el.name]; });
+  }
+  function mb(bytes) { return bytes >= 1000000 ? (Math.round(bytes / 100000) / 10) + " MB" : Math.max(1, Math.round(bytes / 1000)) + " KB"; }
+  function fileProblem(el) {
+    var f = el.files && el.files[0];
+    if (!f) return "";
+    var exts = (el.getAttribute("accept") || "").split(",").map(function (s) { return s.trim().toLowerCase(); })
+      .filter(function (s) { return s.charAt(0) === "."; });
+    var ext = (f.name.match(/\.[^.]+$/) || [""])[0].toLowerCase(), max = Number(el.dataset.maxBytes) || 0;
+    if (exts.length && exts.indexOf(ext) < 0) return el.dataset.typeMessage || "Please choose a " + exts.join(" or ") + " file.";
+    if (!f.size) return "This file is empty. Please choose another.";
+    if (max && f.size > max) return "This file is " + mb(f.size) + ". Please choose one of " + mb(max) + " or less, or share a link instead.";
+    return "";
+  }
+  function showPicked(el) {
+    var box = el.closest && el.closest(".form-file");
+    if (!box) return;
+    var f = el.files && el.files[0], picked = box.querySelector(".form-file-picked"), name = box.querySelector(".form-file-name");
+    box.classList.toggle("has-file", !!f);
+    if (picked) picked.hidden = !f;
+    if (name) name.textContent = f ? f.name + " (" + mb(f.size) + ")" : "";
+  }
+  function bindFile(el) {
+    var box = el.closest && el.closest(".form-file");
+    el.addEventListener("change", function () { el.setCustomValidity(fileProblem(el)); showPicked(el); if (el.validationMessage) el.reportValidity(); });
+    if (!box) return;
+    var clear = box.querySelector(".form-file-clear");
+    if (clear) clear.addEventListener("click", function () { el.value = ""; el.setCustomValidity(""); showPicked(el); el.focus(); });
+    ["dragenter", "dragover"].forEach(function (t) { el.addEventListener(t, function () { box.classList.add("is-over"); }); });
+    ["dragleave", "drop"].forEach(function (t) { el.addEventListener(t, function () { box.classList.remove("is-over"); }); });
+    showPicked(el);
   }
 
   function statusEl(form) { return form.querySelector(".form-status"); }
@@ -147,7 +185,15 @@
     clearStatus(form);
     var fields = collect(form);
     var body = { fields: fields, turnstile: turnstileToken(form), page: { uri: location.href.split("#")[0], title: document.title } };
-    fetch(API_PATH + form.dataset.form, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" })
+    var picked = fileInputs(form).filter(function (el) { return el.files && el.files[0]; });
+    var init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" };
+    if (picked.length && window.FormData) {   // the browser sets the multipart Content-Type and boundary itself
+      var data = new FormData();
+      data.append("payload", init.body);
+      picked.forEach(function (el) { data.append(el.name, el.files[0], el.files[0].name); });
+      init = { method: "POST", body: data, credentials: "same-origin" };
+    }
+    fetch(API_PATH + form.dataset.form, init)
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (data) { if (!r.ok) throw data; return data; });
       })
@@ -175,6 +221,7 @@
       if (el.setCustomValidity) el.addEventListener("input", function () { el.setCustomValidity(""); });
       if (el.setCustomValidity && el.type === "checkbox") el.addEventListener("change", function () { el.setCustomValidity(""); });
     });
+    fileInputs(form).forEach(bindFile);
     if (TURNSTILE_SITEKEY) {
       var armed = false;
       form.addEventListener("focusin", function () { if (armed) return; armed = true; loadTurnstile(function () { renderTurnstile(form); }); });

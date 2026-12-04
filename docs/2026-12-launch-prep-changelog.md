@@ -114,6 +114,8 @@ Other old `/wp-content/uploads/…` files (images used only inside WordPress) wi
   `~/Documents/adeahub/_parked/ah-connect-update-2026-11-18/`, and restored to the working tree uncommitted afterwards.
 - **Careers form delivery:** built 2026-12-04 (section 11). It sends from marketing@adeahub.co to careers@adeahub.co,
   with no HubSpot; this replaces the earlier Gmail-to-hr@ plan. It is waiting for IT to create the Microsoft 365 app.
+- **Applications page** (section 12): waiting for the owner to switch on Cloudflare Access for the Worker
+  `adeahub-careers-admin` and name who may see applications.
 - Launch items outside the repo: DNS move to Cloudflare (keep the Microsoft 365 mail records), domains on the Worker,
   zone security settings, HubSpot notifications, legal review of the privacy policy, Search Console.
 
@@ -182,3 +184,27 @@ HubSpot. Details: [JOB-APPLICATIONS.md](JOB-APPLICATIONS.md); Microsoft 365 step
 - Build check: an emailed form needs an `email` block and its own tracking event.
 - `tools/test_forms.py`: Microsoft sign-in and Graph stand-in; 44/44 checks pass (13 new for careers).
 - Privacy policy (draft, with legal): Microsoft added to the service providers, for job applications by email.
+
+## 12. Job applications saved, CV upload, applications page with Excel export (2026-12-04)
+
+Owner's request: look at past applications and download them as an Excel sheet with every detail and the
+attachments. Details: [JOB-APPLICATIONS.md](JOB-APPLICATIONS.md).
+
+- **CV upload** on the careers form (optional; the CV link field stays): PDF or Word .docx, up to 3 MB, recognised by
+  content (`src/files.js`); disguised files, old .doc, and Word files with macros or embedded objects are refused.
+  `forms.js` sends a form with a file as multipart and checks type and size first; the picked file shows in a drop
+  box (`.form-file` on the careers page). New field label "Your CV" and help line "PDF or Word (.docx), up to 3 MB."
+- **Saved:** the Worker saves each application in the D1 database `adeahub-careers` (CV in the KV namespace
+  `adeahub-careers-files`) before emailing it, CV attached. A Microsoft failure no longer loses an application: it is
+  saved and marked "Not sent". Until IT finishes the email setup, applications are saved only.
+- **Applications page:** new Worker `adeahub-careers-admin`, https://adeahub-careers-admin.misty-dawn-f588.workers.dev,
+  behind Cloudflare Access (the owner switches it on: JOB-APPLICATIONS.md). List with search and filters, one page per
+  application, CV download, Excel export, Excel + all CVs as a ZIP (links in the workbook open the CVs), delete,
+  daily deletion after 36 months (tests after 30 days), audit of exports, downloads and deletions.
+- `src/forms.json`: `careers` gets `"store": true` and a `files` rule; build check: a file input must match it.
+- `tools/test_forms.py`: 83/83 checks pass (39 new: CV files, attachment, sign-in, exports, deleting).
+- Privacy policy (draft, with legal): Cloudflare's line now covers storing job applications and CVs; Microsoft's
+  mentions the CV attachment. The consent line still reads "the details I have entered": legal may want "and the
+  files I have attached".
+- R2 (Cloudflare's file storage) is not enabled on the account, so CVs are kept in KV (25 MiB per value, 1 GB on the
+  Free plan); no dashboard step was needed.

@@ -33,7 +33,10 @@ Links are relative (`../platform/`), so pages need a web server; opening them vi
 | `src/site.json` | site facts + per-page title, description, schema type, social card. The single source of SEO metadata |
 | `src/css/site.css` | stylesheet source: fonts, header/footer CSS, Tailwind directives, polish layer |
 | `src/forms.json` | what each form may send (fields, required, HubSpot dropdown values); read by the Worker and the build |
-| `src/worker.js` | Worker for `/api/*` only: form proxy to HubSpot, CSP report sink |
+| `src/worker.js` | Worker for `/api/*` only: form proxy to HubSpot, careers applications (saved + emailed), CSP report sink |
+| `src/files.js` | CV file checks shared by both Workers (type by content, size, safe names, CRC-32) |
+| `src/careers-admin.js`, `wrangler.careers-admin.jsonc` | the applications page: separate Worker `adeahub-careers-admin` behind Cloudflare Access (list, CV download, Excel/ZIP export, delete, daily retention). Deployed by hand |
+| `migrations/careers/` | schema of the D1 database `adeahub-careers` (job applications, audit); CV files are in KV `adeahub-careers-files` |
 | `wrangler.jsonc` | Cloudflare Worker config (see Staging and production) |
 | `tools/build.py` | the build (see below) |
 | `tools/chrome.py` | header + footer markup |
@@ -73,7 +76,8 @@ After changing a page `<h1>`, run `python3 tools/social_cards.py` too.
 
 Hosted as the Cloudflare Worker `adeahub` (`wrangler.jsonc`, assets = `public/`, `public/_headers` for cache and
 security headers). Same Cloudflare account as the entomo website, but independent: never touch the `entomo`
-Worker, and never change `name` in `wrangler.jsonc`.
+Worker, and never change `name` in `wrangler.jsonc` (or in `wrangler.careers-admin.jsonc`, the separate
+applications-page Worker `adeahub-careers-admin`).
 
 - `staging` branch → https://staging-adeahub.misty-dawn-f588.workers.dev (branch preview, `noindex` automatically)
 - `main` branch → production, https://adeahub.misty-dawn-f588.workers.dev; adeahub.co still points at WordPress
@@ -92,11 +96,14 @@ Read `docs/FORMS-AND-SECURITY.md` before touching a form, `src/worker.js`, `_hea
   widget or rate-limit namespace ids.
 - Never submit real test data to HubSpot without the owner's go-ahead (it creates contacts and may notify sales);
   test locally with the stand-in described in the doc.
-- The careers form never reaches HubSpot (owner's rule, 2026-12-04): the Worker emails each application through
-  Microsoft Graph from marketing@adeahub.co to careers@adeahub.co, applicant as Reply-To (`"delivery": "email"` in
-  `src/forms.json`, `docs/JOB-APPLICATIONS.md`, IT setup `docs/CAREERS-EMAIL-SETUP.md`). Its success event is
-  `job_application_submitted` (`data-track-event`), so it is not counted as a lead. Never send a real test email to
-  careers@ without the owner's go-ahead. It takes links, not file uploads. Careers copy uses only facts already on the site; do not invent perks, process
+- The careers form never reaches HubSpot (owner's rule, 2026-12-04): the Worker saves each application (D1 +
+  the CV in KV) and emails it through Microsoft Graph from marketing@adeahub.co to careers@adeahub.co, CV attached,
+  applicant as Reply-To (`"delivery": "email"`, `"store": true` in `src/forms.json`, `docs/JOB-APPLICATIONS.md`, IT
+  setup `docs/CAREERS-EMAIL-SETUP.md`). The owner reads and exports them on the applications page (Worker
+  `adeahub-careers-admin`, behind Cloudflare Access; never rename it, never give it or anything else public access to
+  the `adeahub-careers` database). Its success event is `job_application_submitted` (`data-track-event`), so it is not
+  counted as a lead. Never send a real test email to careers@ without the owner's go-ahead. CV upload: PDF or .docx,
+  3 MB (Graph's 4 MB request limit), checked by content in `src/files.js`. Careers copy uses only facts already on the site; do not invent perks, process
   promises or open roles, and do not present the stock photos as staff. The team strip mirrors the About page.
 
 ## Relationship to the live site (adeahub.co)

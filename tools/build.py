@@ -475,7 +475,8 @@ def check_forms(rel, s, schema):
         if not im: err(f"{rel}: <form> without data-form (it would not submit anywhere)"); continue
         intent = im.group(1); spec = schema["intents"].get(intent)
         if not spec: err(f"{rel}: data-form=\"{intent}\" is not an intent in src/forms.json"); continue
-        allowed = set(spec["required"]) | set(spec["optional"]) | {"hs_website", "website_consent_given"}
+        files = spec.get("files", {})
+        allowed = set(spec["required"]) | set(spec["optional"]) | set(files) | {"hs_website", "website_consent_given"}
         controls = re.findall(r"<(input|select|textarea)\b([^>]*)>", body)
         names = {}
         for tag, a in controls:
@@ -483,6 +484,18 @@ def check_forms(rel, s, schema):
             if n: names.setdefault(n.group(1), []).append((tag, a))
         for n in names:
             if n not in allowed: err(f"{rel}: form \"{intent}\" has field name=\"{n}\" that src/forms.json does not allow")
+            is_file = any('type="file"' in a for _, a in names[n])
+            if is_file != (n in files): err(f"{rel}: form \"{intent}\" field {n}: a file input must be listed under \"files\" in src/forms.json, and only a file input may be")
+        for n, rule in files.items():   # the browser's checks must match the Worker's (src/files.js checks the content)
+            if n not in names: continue
+            a = names[n][0][1]
+            mx = re.search(r'data-max-bytes="(\d+)"', a)
+            acc = re.search(r'\baccept="([^"]*)"', a)
+            exts = {x.strip() for x in (acc.group(1) if acc else "").split(",") if x.strip().startswith(".")}
+            if not mx or int(mx.group(1)) != rule["maxBytes"]: err(f"{rel}: form \"{intent}\" file {n} needs data-max-bytes=\"{rule['maxBytes']}\" (src/forms.json)")
+            if exts != {"." + t for t in rule["types"]}: err(f"{rel}: form \"{intent}\" file {n} must accept exactly {', '.join('.' + t for t in rule['types'])} (src/forms.json)")
+            if '<div class="form-file">' not in body: err(f"{rel}: form \"{intent}\" file {n} needs its .form-file wrapper (forms.js shows the picked file there)")
+        if files and not spec.get("store") and spec.get("delivery") != "email": err(f"src/forms.json: intent {intent} has files but is neither emailed nor stored (HubSpot's Forms API takes no files)")
         for n in spec["required"]:
             if n not in names: err(f"{rel}: form \"{intent}\" is missing required field {n}")
             elif not any(re.search(r"\brequired\b", a) for _, a in names[n]): err(f"{rel}: form \"{intent}\" field {n} must be marked required")

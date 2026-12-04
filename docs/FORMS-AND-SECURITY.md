@@ -9,7 +9,7 @@ forwards them to HubSpot. Nothing is sent from the browser to HubSpot directly.
 | `contact` | contact-us | `d616357e-71b4-4eab-9b98-472148196745` (the live Contact form) | firstname, lastname, email, company, message (required); enquiry_type, region |
 | `demo` | talk-to-us | `7b797e59-5301-476f-8ce0-0429519f1de9` (the live Talk To Us form) | firstname, lastname, email, company (required); jobtitle, area_of_interest (several, `;`-joined), message |
 | `subscribe` | blogs (newsletter band) | **none yet**: `HS_FORM_SUBSCRIBE` is empty, so the form says it is not taking submissions and gives hello@adeahub.co | email |
-| `careers` | careers ("Introduce yourself") | the Contact form above, with Enquiry Type fixed to Careers | firstname, lastname, email, company (required), region as fields; job_area, phone, linkedin_url, cv_url and about (required) folded into the message |
+| `careers` | careers ("Introduce yourself") | **none: never HubSpot.** Saved for the applications page and emailed to careers@ (below) | firstname, lastname, email, company, about (required); phone, region, job_area, linkedin_url, cv_url; cv_file (PDF or .docx, up to 3 MB) |
 
 The GUIDs and field names were read from the HubSpot forms the live adeahub.co pages embed. Field names in the HTML
 **are** the HubSpot internal names. Allowed fields, required fields and dropdown values live in one file,
@@ -18,9 +18,12 @@ the Worker and HubSpot cannot drift apart. adeahub.co's own newsletter form is a
 HubSpot has no newsletter form to reuse.
 
 A fourth form, `careers` on the careers page, takes the same route up to delivery and then **never reaches HubSpot**:
-the Worker emails each application through Microsoft Graph from marketing@adeahub.co to careers@adeahub.co
-(`"delivery": "email"` in `src/forms.json`, `deliverEmail` in `src/worker.js`). See `docs/JOB-APPLICATIONS.md`; the
-Microsoft 365 setup is `docs/CAREERS-EMAIL-SETUP.md`.
+the Worker saves each application in the D1 database behind the applications page and emails it through Microsoft
+Graph from marketing@adeahub.co to careers@adeahub.co (`"delivery": "email"` and `"store": true` in
+`src/forms.json`, `deliverApplication` in `src/worker.js`). It is the only form with a file field (a CV): with a file
+picked, `forms.js` sends it as `multipart/form-data` (the usual JSON in a `payload` part), the Worker allows up to the
+file limit plus 32 KB for that intent only, and checks the file by its content (`src/files.js`). Any other intent
+refuses multipart (415). See `docs/JOB-APPLICATIONS.md`; the Microsoft 365 setup is `docs/CAREERS-EMAIL-SETUP.md`.
 
 ## How a submission travels
 

@@ -23,11 +23,15 @@
       "consent": true
     },
     "careers": {
-      "_about": "The careers page's own form. Never sent to HubSpot: the Worker emails each application through Microsoft Graph, from MAIL_FROM (marketing@adeahub.co) to the address in toVar (careers@adeahub.co), with the applicant as Reply-To. See docs/JOB-APPLICATIONS.md and docs/CAREERS-EMAIL-SETUP.md.",
+      "_about": "The careers page's own form. Never sent to HubSpot: the Worker saves each application, CV file included, in the D1 database adeahub-careers (store: true; read on the applications page, src/careers-admin.js) and emails it through Microsoft Graph, from MAIL_FROM (marketing@adeahub.co) to the address in toVar (careers@adeahub.co), with the applicant as Reply-To and the CV attached. files: the file fields, their allowed types (checked by content, not by name) and size limit; 3,000,000 bytes keeps the email under Graph's 4 MB request limit. See docs/JOB-APPLICATIONS.md and docs/CAREERS-EMAIL-SETUP.md.",
       "page": "careers/index.html",
       "delivery": "email",
+      "store": true,
       "required": ["firstname", "lastname", "email", "company", "about"],
       "optional": ["phone", "region", "job_area", "linkedin_url", "cv_url"],
+      "files": {
+        "cv_file": { "label": "CV file", "types": ["pdf", "docx"], "maxBytes": 3000000 }
+      },
       "consent": true,
       "email": {
         "toVar": "CAREERS_MAIL_TO",

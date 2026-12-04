@@ -1,0 +1,41 @@
+{
+  // The applications page: Worker "adeahub-careers-admin" (src/careers-admin.js), where the people allowed in read,
+  // export and delete job applications sent through the careers page form. It is separate from the website Worker
+  // "adeahub" (wrangler.jsonc) so that the whole of its address can sit behind Cloudflare Access, and it has no
+  // static assets. Never change "name": another name would create, or deploy over, a different Worker.
+  //
+  // Deploy by hand (Workers Builds deploys only the website):
+  //   npx wrangler deploy -c wrangler.careers-admin.jsonc
+  // Address: https://adeahub-careers-admin.misty-dawn-f588.workers.dev
+  // Sign-in: Workers & Pages > adeahub-careers-admin > Access > Protect this Worker behind Access > All traffic, with a
+  // policy naming who may see applications (docs/JOB-APPLICATIONS.md). Until Access protects it, the page shows nothing.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "adeahub-careers-admin",
+  "main": "src/careers-admin.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  // no version or preview addresses: every way in goes through the one address that Access protects
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // once a day: delete applications past the retention period (and old test submissions)
+  "triggers": { "crons": ["17 3 * * *"] },
+  "vars": {
+    // optional: the Application Audience (AUD) tag of the Access application that protects this Worker (Zero Trust >
+    // Access > Applications); set = a sign-in for any other Access application is refused. With ACCESS_TEAM_DOMAIN
+    // ("https://<team>.cloudflareaccess.com") the Worker can also check Access tokens itself; the local tests use that.
+    // Neither is secret.
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    // optional second check after Access: comma-separated email addresses allowed in (empty = whoever Access lets in)
+    "ADMIN_EMAILS": "",
+    // the privacy policy keeps form data for at most 36 months; test submissions (staging) go after 30 days
+    "RETENTION_MONTHS": "36",
+    "TEST_RETENTION_DAYS": "30"
+  },
+  "d1_databases": [
+    { "binding": "CAREERS_DB", "database_name": "adeahub-careers", "database_id": "f71e752c-bdf5-4f19-b0e6-7de0ab99f1f4", "migrations_dir": "migrations/careers" }
+  ],
+  "kv_namespaces": [
+    { "binding": "CAREERS_FILES", "id": "975550e489d74fd4800551991a08f087" }
+  ]
+}
